@@ -14,7 +14,9 @@
 	const router = getRouter();
 </script>
 
-<svelte:head><title>macaroni poker</title></svelte:head>
+<svelte:head>
+	<title>macaroni poker</title>
+</svelte:head>
 
 <Header>
 	<div class="ml-auto"><Settings {identity} /></div>

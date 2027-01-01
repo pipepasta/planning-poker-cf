@@ -19,9 +19,8 @@ import {
 	trim,
 	variant,
 } from "valibot";
-import type { Card } from "./deck.ts";
+import type { Card, DeckId } from "./deck.ts";
 import { ALL_CARDS, DECK_IDS } from "./deck.ts";
-import type { DeckId } from "./deck.ts";
 import { LIMITS } from "./limits.ts";
 import type { MetricId } from "./results.ts";
 import { METRIC_IDS } from "./results.ts";

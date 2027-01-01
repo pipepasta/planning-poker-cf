@@ -40,9 +40,7 @@
 <section class="panel relative flex min-h-56 w-full flex-col p-4 sm:min-h-64 sm:p-5">
 	<div class="mb-4 flex items-center justify-between gap-3">
 		<h2 class="font-semibold">Participants</h2>
-		<span class="text-sm text-muted-foreground tabular-nums">
-			{voted} / {voters.length} voted
-		</span>
+		<span class="text-sm text-muted-foreground tabular-nums">{voted} / {voters.length} voted</span>
 	</div>
 	<ul
 		aria-label="Participants"

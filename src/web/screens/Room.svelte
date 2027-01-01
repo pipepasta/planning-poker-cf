@@ -102,7 +102,9 @@
 	};
 </script>
 
-<svelte:head><title>{roomId} | macaroni poker</title></svelte:head>
+<svelte:head>
+	<title>{roomId} | macaroni poker</title>
+</svelte:head>
 <svelte:window ononline={() => store.wake()} />
 <svelte:document
 	onvisibilitychange={() => {
