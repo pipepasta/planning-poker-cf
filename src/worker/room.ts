@@ -20,7 +20,11 @@ const STATE = "state";
 
 const attachmentOf = (ws: WebSocket): Attachment => parse(Attachment, ws.deserializeAttachment());
 
-const send = (ws: WebSocket, message: ServerMessage): void => ws.send(JSON.stringify(message));
+const send = (ws: WebSocket, message: ServerMessage): void => {
+	if (ws.readyState === WebSocket.OPEN) {
+		ws.send(JSON.stringify(message));
+	}
+};
 
 const seatKeyOf = async (secret: string): Promise<SeatKey> => {
 	const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
@@ -39,6 +43,7 @@ export class Room extends DurableObject<Cloudflare.Env> {
 	private state: RoomState | null;
 	private alarmAt: number | null = null;
 	private readonly allowances = new WeakMap<WebSocket, Allowance>();
+	private readonly refused = new WeakSet<WebSocket>();
 
 	constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
 		super(ctx, env);
@@ -64,17 +69,18 @@ export class Room extends DurableObject<Cloudflare.Env> {
 	}
 
 	override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
-		if (ws.readyState !== WebSocket.OPEN) {
+		// A closing client may still have messages on the way, so only skip sockets closed from here.
+		if (this.refused.has(ws)) {
 			return;
 		}
 		if (!this.takeAllowance(ws)) {
-			ws.close(CLOSE.tooMany);
+			this.refuse(ws, CLOSE.tooMany);
 			return;
 		}
 		const command =
 			typeof raw === "string" && raw.length <= LIMITS.messageLength ? parseCommand(raw) : null;
 		if (!command) {
-			ws.close(CLOSE.badMessage);
+			this.refuse(ws, CLOSE.badMessage);
 			return;
 		}
 		if (command.t === "hello") {
@@ -102,13 +108,13 @@ export class Room extends DurableObject<Cloudflare.Env> {
 		const key = await seatKeyOf(command.secret);
 		const { address } = attachmentOf(ws);
 		if (!this.state && !(await this.env.CREATE_LIMIT.limit({ key: address })).success) {
-			ws.close(CLOSE.tooMany);
+			this.refuse(ws, CLOSE.tooMany);
 			return;
 		}
 		// Other messages may have arrived during the awaits above, so read everything again.
 		const current = attachmentOf(ws).key;
 		if (current !== null && current !== key) {
-			ws.close(CLOSE.badMessage);
+			this.refuse(ws, CLOSE.badMessage);
 			return;
 		}
 		const now = Date.now();
@@ -149,7 +155,7 @@ export class Room extends DurableObject<Cloudflare.Env> {
 		if (outcome.ok) {
 			await this.commit(ws, outcome.state);
 		} else if (outcome.reason === "room_full") {
-			ws.close(CLOSE.roomFull);
+			this.refuse(ws, CLOSE.roomFull);
 		} else {
 			send(ws, { t: "rejected", reason: outcome.reason });
 		}
@@ -213,6 +219,11 @@ export class Room extends DurableObject<Cloudflare.Env> {
 		}
 	}
 
+	private refuse(ws: WebSocket, code: number): void {
+		this.refused.add(ws);
+		ws.close(code);
+	}
+
 	private members(): Array<{ ws: WebSocket; key: SeatKey }> {
 		return this.ctx.getWebSockets().flatMap((ws) => {
 			const { key } = attachmentOf(ws);
@@ -252,7 +263,7 @@ export class Room extends DurableObject<Cloudflare.Env> {
 			held.filter((ws) => ws.readyState === WebSocket.OPEN && !this.isAnswering(ws, now)),
 		);
 		for (const ws of unused) {
-			ws.close(CLOSE.idle);
+			this.refuse(ws, CLOSE.idle);
 		}
 		return !isCrowded(held.filter((ws) => !unused.has(ws)));
 	}

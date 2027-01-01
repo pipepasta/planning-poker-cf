@@ -4,7 +4,7 @@ import { PROTOCOL_VERSION } from "../shared/protocol.ts";
 import type { MetricId } from "../shared/results.ts";
 import type { OpenSocket, Status } from "./connection.ts";
 import { Connection } from "./connection.ts";
-import type { Identity } from "./identity.ts";
+import type { Identity } from "./identity.svelte.ts";
 
 const REACTION_MS = 2500;
 

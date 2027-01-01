@@ -15,7 +15,7 @@ export default defineConfig({
 		env: {
 			CREATE_LIMIT: bindings.rateLimit({
 				namespace: "1002",
-				simple: { limit: 10, period: 60 },
+				simple: { limit: 30, period: 60 },
 			}),
 			JOIN_LIMIT: bindings.rateLimit({
 				namespace: "1001",
