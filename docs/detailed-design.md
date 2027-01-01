@@ -1,36 +1,38 @@
-# 詳細設計
+# Detailed design
 
-状態: 提案（2027-01-01）。[技術選定とアーキテクチャ](architecture.md)を前提にします。
+Status: implemented. This document builds on the [technology choices and architecture](architecture.md).
 
-## ファイル構成
+## Files
 
 ```text
 src/
 ├─ shared/
-│  ├─ deck.ts        デッキの定義
-│  ├─ results.ts     Average、Mode、Scrum、全員一致の計算
-│  ├─ limits.ts      文字数、人数、時間の上限
-│  └─ protocol.ts    メッセージの型と検証、通信の版、切断コード
+│  ├─ deck.ts             the decks
+│  ├─ results.ts          Average, Mode, Scrum, and consensus
+│  ├─ limits.ts           limits on length, people, connections, and time
+│  └─ protocol.ts         message types and validation, protocol version, close codes
 ├─ worker/
-│  ├─ index.ts       経路、部屋IDの検証、接続数の制限
-│  ├─ room.ts        Durable Object
-│  └─ rules.ts       部屋のルール（純粋な関数）
+│  ├─ index.ts            the route, room ID check, and connection limit
+│  ├─ room.ts             the Durable Object
+│  ├─ rules.ts            the rules of a room, as pure functions
+│  └─ address.ts          groups IP addresses for the limits
 └─ web/
-   ├─ main.ts
-   ├─ App.svelte     `/`と`/rooms/:id`の切り替え
-   ├─ identity.svelte.ts    秘密の値、名前、テーマの保存
-   ├─ connection.ts  WebSocketの接続と再接続。Svelteに依存しない
-   ├─ room.svelte.ts 画面が読む部屋の状態
-   ├─ reveal.svelte.ts 公開の演出の進行
-   ├─ screens/       Home、Room
-   └─ parts/         Seat、HandCard、Hand、Results、Timer、Reactions、Settings、Toasts
+   ├─ App.svelte          picks the screen and applies the theme
+   ├─ route.svelte.ts     reads and changes the URL
+   ├─ identity.svelte.ts  stores the secret, name, and theme
+   ├─ connection.ts       connects and reconnects, independent of Svelte
+   ├─ room.svelte.ts      the room state that the screens read
+   ├─ reveal.svelte.ts    the sequence of the reveal
+   ├─ fly.ts, confetti.ts the card's flight and the celebration
+   ├─ screens/            Home, Welcome, Room, Notice
+   └─ parts/              the pieces that screens are made of
 ```
 
-`shared`は他の2つを参照しません。`worker`と`web`は互いに参照しません。
+`shared` imports nothing from the other two. `worker` and `web` do not import each other.
 
-## 部屋のルール
+## Rules of a room
 
-`rules.ts`は次の関数を公開します。どれも引数を書き換えず、現在時刻は引数で受け取ります。何も変わらない時は、受け取った状態をそのまま返します。呼び出し側は、2つを比べるだけで保存が要るかを判断できます。
+`rules.ts` exports the functions below. None of them changes its arguments, and the current time is always an argument. When nothing changes, they return the very state they were given, so a caller can compare the two to decide whether to store anything.
 
 ```ts
 type Outcome =
@@ -40,130 +42,127 @@ type Outcome =
 createRoom(now): RoomState
 join(state, key, { id, name }, now): Outcome
 apply(state, key, command, now): Outcome
-settle(state, online, now): RoomState | null   // nullなら部屋を消す
+settle(state, online, now): RoomState | null   // Null means delete the room.
 nextDeadline(state, now): number | null
-view(state, me): Snapshot | null   // 席がなければnull
+view(state, key): Snapshot | null              // Null without a seat.
 ```
 
-`RoomState`は[アーキテクチャ](architecture.md#データの形)の定義に従います。
+`RoomState` is defined in the [architecture](architecture.md#data).
 
-### 操作の結果
+### What each command does
 
-| 操作 | 結果 |
+| Command | Result |
 |---|---|
-| `vote` | 自分の票を置く。公開後も変更できる |
-| `reveal` | 公開する。公開済みなら何もしない |
-| `nextRound` | 番号を1つ進め、票を消し、タイマーを0から動かす |
-| `setDeck` | デッキを変え、`nextRound`と同じ処理をする。同じデッキなら何もしない。今の集計を新しいデッキで使えなければ、Scrumに変える |
-| `setMetric` | 表示する集計を変える。票は残る。デッキで使えない集計なら何もしない |
-| `timer` | `pause`、`resume`、`reset`。すでにその状態なら何もしない |
-| `rename` | 名前を変える |
-| `leave` | 席と票を消す。画面のロゴからホームへ戻る時に送る |
+| `vote` | Places the person's vote. They can still change it after the reveal |
+| `reveal` | Reveals the cards. Does nothing if they are already revealed |
+| `nextRound` | Adds one to the round number, clears the votes, and starts the timer from zero |
+| `setDeck` | Changes the deck and does what `nextRound` does. Does nothing for the current deck. If the new deck cannot show the current result, switches to Scrum |
+| `setMetric` | Changes the result shown and keeps the votes. Does nothing if the deck cannot show it |
+| `timer` | Pauses, resumes, or resets. Pausing a paused timer or resuming a running one does nothing |
+| `rename` | Changes the name |
+| `leave` | Removes the seat and the vote. Sent when someone leaves the room's page within the app |
 
-`round`が今の番号と違う操作は、元の状態をそのまま返します。エラーにはしません。送った人にも最新の状態が届くので、画面は自然に揃います。
+A command whose `round` is not the current one returns the state unchanged. It is not an error. The sender still receives the latest state, so their page catches up.
 
-### `settle`: 接続と時刻に合わせる
+### `settle`: match connections and time
 
-どの出来事のあとにも`settle`を1回呼びます。続けて2回呼んでも、結果は変わりません。次の順で処理します。
+`settle` runs once after every event. Running it twice gives the same result. It works in this order:
 
-1. 接続のない席に`awaySince`を記録し、接続のある席から消す。
-2. 離席から10分たった席を外す。ただし、今のラウンドに票がある席は次のラウンドまで残す。公開中の結果が途中で変わるのを防ぐため。
-3. 全員が離席してから8時間たっていれば、`null`を返す。
-4. 次の条件をすべて満たせば公開する。
-   - まだ公開していない。
-   - 接続中の人が1人以上いる。
-   - 票が2つ以上ある。
-   - 接続中の人と、離席から15秒未満の人が全員投票している。
+1. Record `awaySince` on seats without a connection, and clear it on seats with one.
+2. Remove seats that have been away for 10 minutes. A seat with a vote in the current round stays until the next round, so a revealed result does not change by itself.
+3. Return `null` if everyone has been away for 8 hours.
+4. Reveal the cards if all of these are true:
+   - They are not revealed yet.
+   - At least one person is connected.
+   - There are at least two votes.
+   - Everyone who is connected, or has been away for less than 15 seconds, has voted.
 
-### `nextDeadline`: 次に起きる時刻
+### `nextDeadline`: when something next happens
 
-候補の時刻を早い順に`settle`で試し、状態が変わる最初の時刻を返します。条件を二重に書かないためです。何も起きないなら`null`を返し、部屋を起こしません。
+`nextDeadline` tries each possible time with `settle`, earliest first, and returns the first one that changes the state. This avoids writing the conditions twice. It returns `null` if nothing is coming.
 
-### 集計
+### Results
 
-- **Average:** 数値のカードの平均。割り切れなければ小数第1位まで。T-shirtでは選べない。
-- **Mode:** 最も多いカード。同数ならすべて並べる。
-- **Scrum:** カードが1種類ならその値。2〜3種類でデッキ上の隣同士なら、小さい方から2番目の値。それ以外は`discuss`。
-- **全員一致:** 票が2つ以上あり、すべて同じカードで、Skipがない。未投票の人は数えない。
+- **Average:** The mean of the numeric cards, with one decimal place when it is not whole. Not available for the T-shirt deck.
+- **Mode:** The most common card. Ties are all listed.
+- **Scrum:** With one distinct card, that card. With two or three distinct cards that are neighbors in the deck, the second smallest. Otherwise `discuss`.
+- **Consensus:** At least two votes, all for the same card, and no Skip. People who have not voted do not count.
 
-票がなければ`-`と表示します。計算は画面側で行い、サーバーは集計の種類だけを持ちます。
+Without any votes to count, the result is `-`. The page calculates the result. The server only stores which one to show.
 
 ## Durable Object
 
-### 出来事の処理
+### Handling events
 
-操作、切断、アラーム、起動のすべてが`commit`を通ります。
+Commands, disconnects, and alarms all go through `commit`. The exceptions are reactions, which are only passed on, and refused commands.
 
 ```text
-受信 → 検証 → join / apply → commit
-切断 ───────────────────────→ commit
-アラーム ───────────────────→ commit
+message → validate → join / apply → commit
+disconnect ───────────────────────→ commit
+alarm ────────────────────────────→ commit
 
 commit:
-  1. settle（接続中の席は、今あるWebSocketから求める）
-  2. nullなら、データをすべて消して終わる
-  3. 状態が変わっていれば保存する
-  4. 次の期限が変わっていれば、アラームを設定する
-  5. 変わっていれば、名乗り済みの全接続に人ごとの状態を送る。
-     変わっていなければ、操作した人にだけ送る
+  1. Settle, taking who is online from the open WebSockets.
+  2. If the result is null, delete all data and stop.
+  3. Store the state if it changed.
+  4. Set the alarm if the next deadline changed.
+  5. If the state changed, send each named connection its own view.
+     Otherwise, send the state only to the person who sent the command.
 ```
 
-次の期限がない時も、8時間後のアラームを残します。障害ですべての接続が一度に切れると、切断の通知が来ないことがあるためです。
+When there is no deadline, an alarm up to 8 hours away is kept anyway. A failure can cut every connection at once without reporting it, and the room would otherwise never be deleted.
 
-`commit`の途中に`await`を置きません。処理が混ざらず、保存とアラームがまとめて確定します。
+`commit` must not await anything before its writes and sends. Other events could otherwise run in between.
 
-Durable Objectは休止や再起動のたびに作り直されます。コンストラクターでは保存した状態を読み、自動応答を設定します。メモリだけにある値は、失っても困らないものに限ります。
+A Durable Object is rebuilt after hibernation or a restart. Its constructor loads the stored state and sets up the automatic heartbeat answer. Anything held only in memory must be safe to lose.
 
-### 接続ごとの情報
+### Data on each connection
 
-`serializeAttachment`で次を保存します。休止しても残ります。
+`serializeAttachment` stores the following, and it survives hibernation:
 
 ```ts
 interface Attachment {
-	key: SeatKey | null;  // 名乗る前はnull
-	address: string;      // 接続元のIP。新しい部屋の作成を制限するため
-	seenAt: number;       // 最後にメッセージを受け取った時刻
+	key: SeatKey | null; // Null until the person says hello.
+	address: string;     // The network they connect from, for the limits.
+	seenAt: number;      // When the last message arrived.
 }
 ```
 
-次の接続は「接続中」に数えません。
+These connections do not count as online:
 
-- 名乗っていない接続。
-- 最後の生存確認と`seenAt`の、遅い方から150秒を過ぎた接続。
+- Connections that have not said hello.
+- Connections that have been silent for 150 seconds, counted from the last heartbeat or `seenAt`, whichever is later.
 
-150秒は、裏に回ったタブのタイマーが1分に1回まで遅くなることを見込んだ値です。
+150 seconds allows for background tabs, whose timers may run only once a minute.
 
-同じ人が複数のタブを開いた場合は、同じ席に複数の接続がつながります。1つでも残っていれば接続中です。
+One person with several tabs has several connections to one seat. They are online while any of them is.
 
-### 入室
+### Joining
 
-1. 画面が`hello`を送る。
-2. 秘密の値をSHA-256でハッシュし、席を探す。
-3. 部屋がまだなければ、作成の制限を確かめてから作る。
-4. 席があれば戻り、なければ新しい席を作る。公開用のIDは乱数で作る。
+1. The page sends `hello`.
+2. The server hashes the secret with SHA-256 and looks for the seat.
+3. If the room does not exist, the server checks the limit on new rooms and creates it.
+4. The person gets their seat back, or a new one with a random public ID.
 
-1つの接続が名乗れるのは1人だけです。別の人として名乗り直したら、不正なメッセージとして閉じます。
+A connection belongs to one person. Saying hello as someone else closes it as a bad message.
 
-接続が上限に達したら、10秒以上名乗らない接続と、150秒以上応答のない接続を閉じて空きを作ります。
+When a room runs out of connections, it closes those that have not said hello for 10 seconds and those that have been silent for 150 seconds.
 
-ハッシュの計算とRate Limitingは`await`を伴います。その間に状態が変わりうるので、状態を読むのは両方が終わってからです。
+Hashing and rate limiting both wait, and the room can change in the meantime. The state is therefore read only after both are done.
 
-## 通信
+## Protocol
 
-### 接続
+### Connecting
 
-`GET /api/rooms/:id/ws?v=1`にWebSocketで接続します。`v`は通信の版で、部屋が確かめます。
+The page opens a WebSocket to `GET /api/rooms/:id/ws?v=1`. `v` is the protocol version, which the room checks.
 
-部屋IDは、NFCに正規化したうえで`^[\p{L}\p{N}_-]{1,12}$`に一致するものだけを受け付けます。自動で作るIDは、紛らわしい文字を除いた32種類の文字から8文字を選びます。約1兆通りです。
+A room ID is normalized to NFC and must match `^[\p{L}\p{N}_-]{1,12}$`. Generated IDs have 8 characters from a set of 32 that leaves out look-alikes. That gives about a trillion possibilities.
 
-### クライアントから
+### From the page
 
-操作の一覧は[アーキテクチャ](architecture.md#通信)にあります。次の2つは補足が必要です。
+The [architecture](architecture.md#messages) lists the commands. `sync` asks for the latest state. The page sends it when its tab becomes visible. The automatic answer to `ping` does not wake the room, so only `sync` can clear a person's away mark.
 
-- `leave`: 席を外す。
-- `sync`: 最新の状態を求める。タブが表に戻った時に送る。自動応答の`ping`は部屋を起こさないので、離席の表示を戻すには`sync`が要る。
-
-### サーバーから
+### From the server
 
 ```ts
 type ServerMessage =
@@ -182,179 +181,158 @@ interface Snapshot {
 		name: string;
 		away: boolean;
 		voted: boolean;
-		card?: Card;  // 公開後、または自分の席だけ
+		card?: Card; // After the reveal, or on the recipient's own seat.
 	}[];
 }
 ```
 
-### 切断コード
+### Close codes
 
-ブラウザは接続前のHTTPエラーの内容を読めません。画面に伝える必要があるものは、いったん接続してから次のコードで閉じます。
+A browser hides the details of an HTTP error during connection. When the page needs to know the reason, the server accepts the connection and then closes it with a code.
 
-| コード | 意味 | 画面の動き |
+| Code | Meaning | What the page does |
 |---|---|---|
-| 4000 | 画面が古い | 1回だけ再読み込みする。直らなければ案内を出す |
-| 4001 | サーバーが古い | 待って再接続する |
-| 4002 | メッセージが不正 | エラーを出し、再接続しない |
-| 4003 | 満員 | 満員と伝え、再接続しない |
-| 4004 | 応答がなく、空きを作るために閉じた | 待って再接続する |
-| 4029 | 送りすぎ、または部屋の作りすぎ | 30秒待って再接続する |
+| 4000 | The page is outdated | Reloads once. If that does not help, asks the person to reload |
+| 4001 | The server is outdated | Waits and reconnects |
+| 4002 | Bad message | Shows an error and stops |
+| 4003 | The room is full | Says so and stops |
+| 4004 | Closed while silent, to make space | Waits and reconnects |
+| 4029 | Too many messages or new rooms | Reconnects after 30 seconds |
 
-### 上限
+### Limits
 
-| 対象 | 値 |
+| Item | Value |
 |---|---|
-| 名前 | 1〜24文字（見た目の文字数）。見える文字を1つ以上含む |
-| 1部屋の席 | 30 |
-| 1部屋の接続 | 100。閉じる途中のものを含めて200。同じIPからは60。超えたら満員として閉じる |
-| 1通の長さ | 1,024文字 |
-| 1接続の送信 | 続けて20通、以後は毎秒5通 |
-| 接続（IPごと、Worker） | 60秒に120回 |
-| 部屋の作成（IPごと） | 60秒に30回 |
-| `/api/*`（IPごと、WAF） | 10秒に100回 |
+| Name | 1 to 24 characters as people see them, at least one of them visible |
+| Seats in a room | 30 |
+| Connections to a room | 100, or 200 including those still closing. 60 from one IP address. Beyond that, the room counts as full |
+| Message length | 1,024 characters |
+| Messages on one connection | 20 at once, then 5 a second |
+| Connections per IP address, in the Worker | 120 in 60 seconds |
+| New rooms per IP address | 30 in 60 seconds |
+| `/api/rooms/` per IP address, in the WAF | 100 in 10 seconds |
 
-接続の上限は、同じオフィスの30人が再接続を数回くり返しても届かない値です。送信数はメモリで数えます。IPv6は、先頭の64ビットが同じなら1つのIPとして扱います。
+The connection limits leave room for 30 people in one office to reconnect several times. Message rates are counted in memory. In the Worker and the room, IPv6 addresses with the same first 64 bits count as one address.
 
-## 画面側の接続
+## Connection in the page
 
-`connection.ts`は次の状態を持ちます。
+`connection.ts` is in one of these states:
 
 ```text
 connecting → open → waiting → connecting …
-                 └→ stopped（4000、4002、4003）
+                 └→ stopped (4000, 4002, 4003)
 ```
 
-- **再接続:** 0.5秒から始めて倍に延ばし、上限は15秒。0からその値までの乱数だけ待つ。回数の上限はない。
-- **すぐ再接続する時:** タブが表に戻った、ネットワークが復帰した、利用者がボタンを押した。
-- **生存確認:** 30秒ごとに`ping`を送る。10秒返事がなければ切れたとみなす。
-- **表に戻った時:** `ping`ではなく`sync`を送り、5秒以内に状態が来なければつなぎ直す。
-- **接続の途中:** 10秒以内に部屋の状態が届かなければ、やり直す。
-- **切断中の操作:** ためずに無効にする。遅れて届いた票が混乱を招くため。
+- **Reconnecting:** The longest wait starts at 0.5 seconds and doubles up to 15 seconds. The actual wait is a random time up to that. There is no limit on attempts.
+- **Reconnecting at once:** Happens when the tab becomes visible, the network returns, or the person presses **Try now**.
+- **Heartbeat:** Sends `ping` every 30 seconds. Without an answer in 10 seconds, the connection counts as lost.
+- **Becoming visible:** Sends `sync` instead of `ping`, and reconnects without an answer in 5 seconds.
+- **Connecting:** Starts over if the room's state does not arrive in 10 seconds.
+- **Commands while disconnected:** Dropped, not queued. A vote that arrives late would confuse people.
 
-### 先に表示する票
+### Showing a vote early
 
-カードを選んだら、サーバーを待たずに選択を表示します。`pending = { round, card }`を持ち、次のどれかで消します。
+A chosen card is shown before the server answers. The page keeps `pending = { round, card }` and clears it when one of these happens:
 
-- 自分の席の`card`が同じ値になった。
-- ラウンドの番号が変わった。
-- `rejected`が届いた、または接続が切れた。
+- The person's own seat shows the same card.
+- The round number changes.
+- The server sends `rejected`, or the connection is lost.
 
-### 時計のずれ
+### Clock difference
 
-`state`を受け取るたびに`now`と手元の時計の差を計算し、タイマーの表示に使います。表示はタブが見えている間だけ、1秒ごとに更新します。
+Each `state` message gives the difference between the server's clock and the local one. The timer uses it and updates every second.
 
-## 画面
+## Screens
 
-画面の文言は現行と同じ英語です。
-
-| 画面 | 内容 |
+| Screen | Content |
 |---|---|
-| ホーム | 部屋IDの入力、`Deal a new table`、名前とテーマ |
-| 部屋（名前なし） | 部屋IDと名前の入力欄。入力するとそのまま入室する |
-| 部屋 | ヘッダー、結果、参加者、操作ボタン、手札、リアクション |
-| 満員、または停止中 | 理由とホームへのリンク |
+| Home | A field for a room ID, **Deal a new table**, and settings |
+| Welcome | The room ID and a field for a name. Entering a name joins the room |
+| Room | Header, result, participants, buttons, hand, and reactions |
+| Notice | Why the room cannot be shown, with a link to the home page |
 
-現行から引き継ぐのは次の点です。淡い背景と白いパネル、5色のテーマ、扇形の手札、高さの変わらない結果欄、狭い幅で折り返すヘッダー。320pxから1440pxまで、横スクロールを出しません。
+These come from the old design: a pale background with white panels, five themes, a hand of cards in a fan, a result panel whose height never changes, and a header that wraps on narrow screens. No page scrolls sideways between 320 and 1440 pixels.
 
-状態に応じて次のように変えます。
+The screen responds to the room's state:
 
-- 投票中は`Reveal cards`、公開後は`Next round`を主ボタンの色にする。位置は変えない。
-- 票が1つもない間は、`Reveal cards`を押せなくする。
-- 自分しかいない部屋では、参加者パネルに招待ボタンを出す。
-- 離席中の席は薄くする。短い切断でちらつかないよう、5秒遅らせる。
+- **Reveal cards** is the highlighted button while voting, and **Next round** after the reveal. They never change places.
+- **Reveal cards** is disabled until someone votes.
+- Someone alone in a room sees an invitation button.
+- The seat of someone away fades after 5 seconds, so a brief drop does not flicker.
 
-### 演出
+### Motion
 
-| 場面 | 動き | 長さ |
+| Moment | Motion | Length |
 |---|---|---|
-| 入室、デッキ変更 | 手札が中央から扇形に開く | 400ms |
-| 投票 | カードが手札から自分の席へ移る。手札には選択の印が残る | 300ms |
-| 他の人の投票 | 席のカードが軽く弾む | 200ms |
-| 公開 | 席の順にめくれ、最後に集計値が現れる | 合計1.2秒以内 |
-| 全員一致 | 集計値のあとに、テーマ色の紙吹雪 | 2秒 |
-| 次のラウンド | 伏せてから消える。伏せ終わるまで前の数字を保つ | 300ms |
-| リアクション | 絵文字が浮かび、送った人の席が揺れる | 2.5秒 |
+| Joining or changing the deck | The hand opens into a fan from the center | 400 ms, plus a small delay per card |
+| Voting | A copy of the card flies from the hand to the person's seat | 350 ms |
+| Someone else's vote | The card at their seat pops in | 200 ms |
+| Reveal | Cards turn in seat order, then the result appears | At most 1.2 seconds |
+| Consensus | The seats hop one by one, with confetti in the theme's colors | About 2 seconds |
+| Next round | The cards turn back, keeping their number until they are face down | 500 ms |
+| Reaction | The emoji floats up, and the sender's seat shakes | 2.5 seconds |
 
-公開の演出は、`reveal.svelte.ts`が`hidden → flipping → shown`の順に進めます。
+`reveal.svelte.ts` takes the reveal through `hidden → flipping → shown`:
 
-- 直前に「投票中」の状態を見ていた時だけ`flipping`から始める。途中参加と再読み込みでは、すぐに`shown`にする。再接続で見逃した場合も同じ。
-- 人数が増えても合計を超えないよう、1枚ごとのずれは`min(70ms, 600ms ÷ 人数)`にする。
-- 途中で次のラウンドに進んだら、残りを打ち切って`hidden`に戻す。
-- 公開後に票が変わって全員一致になった時も祝う。
+- It starts at `flipping` only for people who were watching the vote. Anyone who joins late, reloads, or missed the reveal while disconnected goes straight to `shown`.
+- Each card waits `min(70 ms, 600 ms ÷ people)` longer than the one before, so a large room takes no longer.
+- If the next round starts during the reveal, the rest is skipped.
+- Reaching consensus by changing a vote after the reveal is celebrated too.
 
-`prefers-reduced-motion`が有効なら、移動、回転、紙吹雪をやめ、表示の切り替えだけにします。
+With `prefers-reduced-motion`, nothing flies, turns, or falls. The content only changes.
 
-### アクセシビリティ
+### Accessibility
 
-- 手札は矢印キーで移動し、EnterまたはSpaceで選ぶ。
-- 公開したら、集計値を`aria-live="polite"`で読み上げる。
-- 席には「名前、投票済みか、公開後はカード」をまとめた読み上げ文を付ける。
+- The arrow keys move through the hand. Enter or Space picks a card.
+- The result is announced through `aria-live="polite"`.
+- Each seat has one description: the name, whether they have voted, their card after the reveal, and whether they are away.
 
-## ブラウザに保存するもの
+## Stored in the browser
 
-| キー | 内容 |
+| Key | Content |
 |---|---|
-| `poker.secret` | 128ビットの乱数 |
-| `poker.name` | 名前 |
-| `poker.theme` | テーマ |
+| `poker.secret` | 128 random bits |
+| `poker.name` | The name |
+| `poker.theme` | The theme |
 
-保存できない環境では、そのタブを開いている間だけメモリに持ちます。
+If the browser blocks storage, these live in memory until the tab is closed.
 
-テーマは、最初の描画より前に小さなスクリプトで適用します。CSPで止まらないよう、HTMLに書かず別ファイルにします。
+A small script applies the theme before the first paint. It is a separate file because the content security policy blocks inline scripts.
 
-## CSP
+## Content security policy
 
-設定は`public/_headers`にあります。許可するのは自分のサイトだけです。例外は次の2つです。
+`public/_headers` sets the policy. Only the app's own origin is allowed, with two exceptions:
 
-- `style-src 'unsafe-inline'`: `emoji-picker-element`が内部で`<style>`を作るため。スクリプトには許可しない。
-- `img-src data:`: CSSに埋め込んだ小さな画像のため。
+- `style-src 'unsafe-inline'`, because `emoji-picker-element` creates a `<style>` element. Scripts do not get this exception.
+- `img-src data:`, for small images embedded in CSS.
 
-部屋のページは検索エンジンに載せません。部屋のURLを外部のサイトに送らないよう、リファラーも制限します。
+Search engines are told not to list room pages. A referrer policy keeps room URLs from reaching other sites.
 
-絵文字の一覧は`emoji-picker-element-data`の英語版のファイルだけを、静的アセットに含めます。絵文字の選択画面は、開いた時に読み込みます。
+Only the English file of `emoji-picker-element-data` is included in the static assets. The emoji picker loads when it is opened.
 
-## ログ
+## Logs
 
-Workers Logsに、部屋の作成と削除、切断コード、例外を記録します。名前、秘密の値、席のハッシュ、カードは記録しません。
+Workers Logs records the creation and deletion of rooms, close codes, and exceptions. The app does not log names, secrets, seat keys, or cards.
 
-## テスト
+## Tests
 
-| 対象 | 方法 | 確かめること |
+| What | How | What is checked |
 |---|---|---|
-| `rules.ts`、`results.ts` | Vitest | 表に書いたルールと、時間の境界 |
-| `rules.ts`、`address.ts` | `fast-check`によるプロパティーベーステスト | 下の不変条件と、IPv6の表記の違い |
-| `room.ts` | `@cloudflare/vitest-plugin` | 休止、切断、アラーム、満員、送りすぎ、古い版 |
-| `connection.ts` | 偽のWebSocketと時計 | 再接続、生存確認、停止 |
-| 全体 | Playwright、2つのブラウザ | 入室、投票、公開、次のラウンド、再読み込みでの復帰 |
-| 表示 | Playwright | 320、390、768、1440pxで横スクロールがない |
+| `rules.ts`, `results.ts`, `protocol.ts` | Vitest | The tables above, and the exact moments when something changes |
+| `rules.ts`, `address.ts` | Property tests with fast-check | The properties below, and the different spellings of IPv6 addresses |
+| `room.ts` | `@cloudflare/vitest-plugin` | Hibernation, disconnects, alarms, full rooms, floods, and old versions |
+| `connection.ts`, `room.svelte.ts`, `reveal.svelte.ts` | A fake WebSocket and clock | Reconnecting, heartbeats, early votes, and the order of the reveal |
+| The whole app | Playwright with two browsers | Joining, voting, revealing, the next round, settings, and returning after a reload |
+| Layout | Playwright | No sideways scrolling at six widths from 320 to 1440 pixels |
+| Security headers | Playwright | Every feature works under the content security policy |
 
-ランダムな操作で確かめる不変条件は次のとおりです。
+After any sequence of events, these must hold:
 
-- 公開前に、他の人のカードが見えない。
-- 席のハッシュが、送る状態に含まれない。
-- 票があるなら、その席もある。
-- `settle`を2回呼んでも、結果が同じ。
-- `nextDeadline`の直前までは何も変わらず、その時刻に必ず変わる。
-- 誰もいない部屋には、必ず次の期限がある。
-
-### 試作での検証
-
-ルールの部分を使い捨てで作り、4つの種で約580万回の操作を流しました。最後の版では、上の不変条件に違反はありませんでした。アラームによる自動公開は約3,500回発生しています。
-
-最初の版は、何も変わらない時刻にもアラームを設定していました。`nextDeadline`を`settle`で判定する形にしたのは、この結果を受けた変更です。
-
-## 実装の順序
-
-それぞれを1つのPRにします。
-
-| 順 | 内容 | 完了の条件 |
-|---|---|---|
-| 1 | 土台とデプロイ | `workers.dev`で空の部屋に2人がつながる。PRごとにプレビューができる。日本からの応答時間を測る |
-| 2 | `shared`と`rules.ts` | ルールとランダム検証のテストが通る |
-| 3 | `room.ts`と接続の制限 | 休止、切断、上限のテストが通る |
-| 4 | `connection.ts`と画面の状態 | 再接続のテストが通る |
-| 5 | ホームと部屋の画面 | 2つのブラウザで全機能を使える |
-| 6 | 演出 | 動きを抑える設定でも使える。途中参加で演出が再生されない |
-| 7 | 公開前の仕上げ | CSP、WAFの規則、実機のスリープ復帰を確認する |
-
-付け替えは、試用のあとに別の作業として行います。
+- Before the reveal, what others voted makes no difference to what a person sees.
+- Seat keys never appear in what is sent.
+- Every vote belongs to a seat.
+- The deck can show the chosen result.
+- Running `settle` twice gives the same result.
+- Nothing changes before `nextDeadline`, and something always changes at that time.
+- A room with nobody in it always has a deadline.
+- An automatic reveal has at least two votes and someone to see it, and nobody it should have waited for.

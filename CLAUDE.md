@@ -1,8 +1,11 @@
 # CLAUDE.md
 
+## Language
+
+Write the README, everything in `docs/`, and code comments in English.
+
 ## Comments
 
-- Write every code comment in English.
 - Keep comments to the minimum. Add one only for a reason or constraint the code cannot show, and keep it to one line where possible.
 
 ## Checks

@@ -1,63 +1,52 @@
-# 付け替えの手順書
+# Cutover and rollback
 
-`poker.pipepasta.com`を、現行アプリ（Vercel）から新アプリに切り替えます。利用者がいない時間に行います。
+`poker.pipepasta.com` was switched from the old app on Vercel to this app on 2027-01-01. All the steps below are done. The domain had no DNS record for 9 seconds.
 
-既存のCNAMEがあると独自ドメインを登録できないため、手順3から4の間は短い停止が起きます。
+## Steps taken
 
-## 事前に確認すること
+1. Create the WAF rate limiting rule. The free plan allows one.
 
-- `main`のビルドが成功し、`workers.dev`で`pnpm test:e2e`が通る。
-- スマホの実機で、スリープから戻ると自動でつながる。
-- 実際の見積もりで1回以上使った。
-- 有料プランにするかを決めた。無料プランは、1日の上限を超えると翌日9時（日本時間）まで止まる。
-
-## 手順
-
-1. WAFのレート制限を作る（2027-01-01に作成済み）。無料プランで作れる規則は1つ。
-
-	| 項目 | 値 |
+	| Item | Value |
 	|---|---|
-	| 条件 | URI Pathが`/api/rooms/`で始まる |
-	| 数える単位 | IP |
-	| 上限 | 10秒に100回 |
-	| 動作 | 10秒間ブロック |
+	| Condition | URI path starts with `/api/rooms/` |
+	| Counted by | IP address |
+	| Limit | 100 requests in 10 seconds |
+	| Action | Block for 10 seconds |
 
-	無料プランではホスト名で絞れない。`pipepasta.com`の他のサイトに`/api/rooms/`があれば、そこにも効く。
+	The free plan cannot filter by hostname. The rule also applies to `/api/rooms/` on any other site under `pipepasta.com`.
 
-2. `cloudflare.config.ts`に次を加えたPRを用意する。まだマージしない。
+2. Prepare a pull request that adds the domain to `cloudflare.config.ts`. Do not merge it yet.
 
 	```ts
 	domains: ["poker.pipepasta.com"],
 	```
 
-3. `poker.pipepasta.com`のCNAMEを削除する。今の値は`474a5dfcf17fc1bf.vercel-dns-017.com`（プロキシなし、TTLは自動）。
-4. 手順2のブランチから、すぐに`pnpm cf deploy`を実行する。独自ドメインとDNSが登録される。自動ビルドを待つより、停止が短く済む。
-5. 新しいURLで確かめる。
+3. Delete the CNAME record of `poker.pipepasta.com`. A custom domain cannot be registered while one exists.
+4. Run `pnpm cf deploy` from that branch at once. It registers the domain and its DNS record. Waiting for the automatic build would take longer.
+5. Test the new site.
 
 	```sh
 	E2E_BASE_URL=https://poker.pipepasta.com pnpm test:e2e
 	```
 
-6. 手順2のPRをマージする。
-7. `workersDev`を`false`にして、本番用の`workers.dev`を閉じる。WAFが効かない入口を残さないため。プレビューは`previewUrls`で残る。
-8. `http://`を`https://`に移す転送の規則を、`poker.pipepasta.com`だけに作る。
+6. Merge the pull request.
+7. Set `workersDev` to `false`, because the WAF rule does not cover `workers.dev`. Previews stay available through `previewUrls`.
+8. Add a redirect rule from `http://` to `https://` for `poker.pipepasta.com` only.
 
-2027-01-01に、手順1から8をすべて終えた。停止は9秒だった。
+## Roll back
 
-## 元に戻す
+The old app still runs, so restoring its DNS record brings it back.
 
-1. 手順2のPRを取り消してデプロイし、独自ドメインが外れたことを確かめる。残っていれば管理画面で外す。
-2. 手順3のCNAMEを、同じ値とプロキシなしで作り直す。
+1. Remove `domains` from `cloudflare.config.ts` and deploy. Check that the custom domain is gone. If it is not, remove it in the Cloudflare dashboard.
+2. Create a CNAME record for `poker.pipepasta.com` with the value `474a5dfcf17fc1bf.vercel-dns-017.com`. Turn the proxy off and set the TTL to automatic.
 
-現行アプリは動いたままなので、DNSが戻れば使えます。
+## What people notice after the switch
 
-## 切り替え後に起きること
+- Everyone enters their name and picks their theme again, once.
+- A tab that still has the old app open stays connected to it until it is reloaded.
+- Old `/rooms/<room ID>` links open the room with the same ID here. An ID with characters that are no longer allowed shows an explanation.
+- Old `/login` links lead to the home page.
 
-- 利用者は一度だけ名前を入れ直す。テーマも選び直す。
-- 現行アプリを開いたままのタブは、再読み込みするまで現行アプリにつながる。
-- `/rooms/<部屋ID>`の古いリンクは、そのまま新アプリの同じIDの部屋を開く。使えない記号を含むIDは、案内を表示する。
-- `/login`の古いリンクはホームに移る。
+## Clean up
 
-## 片付け
-
-2週間ほど問題がなければ、現行アプリのVercel、AWS、Supabaseを止めます。リポジトリは削除せず、Archiveにします。
+If nothing goes wrong for about two weeks, stop the old app on Vercel, AWS, and Supabase. Archive its repositories instead of deleting them.

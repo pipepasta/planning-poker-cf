@@ -1,137 +1,137 @@
-# 技術選定とアーキテクチャ
+# Technology choices and architecture
 
-状態: 承認済み（2027-01-01）。具体的な動作は[詳細設計](detailed-design.md)を参照してください。
+Status: in production since 2027-01-01. For exact behavior, see the [detailed design](detailed-design.md).
 
-## 目的
+## Purpose
 
-現行アプリと同じことができるプランニングポーカーを、Cloudflareだけで動かします。現行アプリから引き継ぐのは機能とUIデザインです。技術と実装は引き継ぎません。
+This app replaces an older planning poker app that ran on Vercel, AWS, and Supabase. It does the same job on Cloudflare alone. It keeps the old app's features and visual design. It does not keep its technology or code.
 
-完成したら`poker.pipepasta.com`を新アプリに付け替えます。それまで現行アプリは変更しません。
+## Requirements
 
-## 機能要件
-
-| 分類 | 要件 |
+| Area | Requirement |
 |---|---|
-| 入室 | 名前だけで参加できる。部屋IDを入力するか、新しい部屋を作る。リンクで招待できる |
-| 投票 | FibonacciまたはT-shirtのデッキから選ぶ。Skipもできる。公開まで他の人のカードは見えない |
-| 公開 | 全員が投票すると自動で公開する。誰でも手動で公開できる |
-| 結果 | Average、Mode、Scrumのうち、部屋で選んだ1つを表示する。全員一致を祝う |
-| 進行 | 次のラウンドへ進む。タイマーを停止、再開、リセットする |
-| 交流 | 絵文字のリアクションを全員に送る |
-| 個人設定 | 名前と5色のテーマを変える |
-| 接続 | 切れたら自動で再接続する |
+| Joining | A name is enough. Enter a room ID, create a room, or follow a link |
+| Voting | Pick from a Fibonacci or T-shirt deck, or skip. Nobody sees another person's card before the reveal |
+| Reveal | Happens by itself once everyone has voted. Anyone can also reveal by hand |
+| Result | Shows one of Average, Mode, or Scrum, chosen for the room. Celebrates consensus |
+| Flow | Start the next round. Pause, resume, and reset the timer |
+| Reactions | Send an emoji to everyone |
+| Personal settings | Change your name and one of five themes |
+| Connection | Reconnects by itself |
 
-次の点は、現行アプリの問題なので直します。
+The app also fixes these problems of the old one:
 
-- 接続が切れても、席と投票を残す。
-- 未投票をSkipに書き換えない。
-- `Next round`を2人が同時に押しても、1回だけ進める。
-- 名前の上限を1か所で決める。現行は画面が24文字、サーバーが15文字で食い違う。
-- 1人だけの部屋では、自動公開とお祝いをしない。
+- A lost connection keeps the seat and the vote.
+- A missing vote is not turned into a Skip.
+- Two people who press **Next round** together advance one round, not two.
+- The name limit is defined once. The old page allowed 24 characters and the old server 15.
+- A person alone in a room gets no automatic reveal and no celebration.
 
-お題、再投票、履歴、見学者は初版に含めません。
+Topics, revotes, history, and observers are not part of the first version.
 
-## 全体像
+## Overview
 
 ```text
-ブラウザ（Svelte）
-   │ 画面のファイル                 │ WebSocket
+Browser (Svelte)
+   │ page files                    │ WebSocket
    ▼                               ▼
-静的アセット ────── 1つのWorker ────── /api/rooms/:id/ws
-                                   │ 接続数を制限して渡す
+Static assets ───── one Worker ───── /api/rooms/:id/ws
+                                   │ limits connections, then forwards
                                    ▼
-                        Room（Durable Object、1部屋に1つ）
-                          ├─ 接続中のWebSocket
-                          ├─ 部屋の状態（SQLiteに保存）
-                          └─ アラーム（離席と期限切れの処理）
+                        Room (Durable Object, one per room)
+                          ├─ open WebSockets
+                          ├─ room state (stored in SQLite)
+                          └─ alarm (absent people and expiry)
 ```
 
-HTTPのAPIはありません。サーバーとのやり取りは、すべて1本のWebSocketで行います。
+There is no HTTP API. The page talks to the server over a single WebSocket.
 
-## 技術選定
+## Technology choices
 
-| 領域 | 採用 | 主な対抗案と、採らない理由 |
+| Area | Choice | Main alternative, and why not |
 |---|---|---|
-| 実行環境 | Worker 1つと静的アセット | Pagesと分ける案は、デプロイ先が増えるだけで利点がない |
-| 部屋 | Durable ObjectsとHibernation API | D1やKVは、同じ部屋への同時操作をまとめる場所にならない |
-| 保存 | Durable Object内のSQLite | 部屋をまたぐ検索がないので、D1は不要 |
-| サーバーの補助 | なし | Honoは経路が1つなので不要。PartyServerとAgents SDKは、使う機能に対して層が増える。Voidは後述 |
-| 画面 | Svelte 5 | React + Motionは同じ動きで約6.6倍のサイズになる（後述） |
-| 描画方式 | SPA | 部屋の中身は接続後に決まるので、サーバーで描画する利点がない |
-| ページ遷移 | 自作（`/`と`/rooms/:id`だけ） | ルーターは2経路には過剰 |
-| CSS | Tailwind CSS 4とCSS変数 | 現行の配色の考え方を移しやすい |
-| ダイアログ | 標準の`<dialog>` | フォーカスの管理とEscは標準機能で足りる |
-| 絵文字 | `emoji-picker-element`と自前配信のデータ | 外部CDNに頼らない |
-| 入力の検証 | Valibot | 型と検証を1つの定義から作れる。必要な関数だけが含まれる |
-| 道具 | Vite+、`cf`、`cloudflare.config.ts` | Cloudflareの新規プロジェクトの標準。wranglerは既存向け |
-| テスト | Vitestと`@cloudflare/vitest-plugin`、Playwright | 休止や切断を、本物のWorkers実行環境で試せる |
-| CIとデプロイ | Workers Builds | GitHub ActionsにCloudflareの鍵を置かずに済む。ブランチごとにプレビューができる |
+| Hosting | One Worker with static assets | A separate Pages project adds a second deployment and no benefit |
+| Rooms | Durable Objects with the Hibernation API | D1 and KV give simultaneous actions in one room no place to be ordered |
+| Storage | SQLite inside the Durable Object | Nothing searches across rooms, so D1 is not needed |
+| Server library | None | One route does not need Hono. PartyServer and the Agents SDK add a layer for little use. Void is covered below |
+| UI | Svelte 5 | React with Motion is about 6.6 times larger for the same animation, as shown below |
+| Rendering | Single-page app | A room's content is only known after connecting, so server rendering gains nothing |
+| Routing | Written by hand for `/` and `/rooms/:id` | A router is too much for two routes |
+| CSS | Tailwind CSS 4 with CSS variables | It carries over the old color scheme easily |
+| Dialogs | The native `<dialog>` element | It already handles focus and the Escape key |
+| Emoji | `emoji-picker-element` with self-hosted data | The app does not depend on an outside CDN |
+| Validation | Valibot | One definition gives both the type and the check, and only the functions in use are bundled |
+| Toolchain | Vite+, `cf`, and `cloudflare.config.ts` | This is Cloudflare's default for new projects. Wrangler is for existing ones |
+| Tests | Vitest with `@cloudflare/vitest-plugin`, fast-check, and Playwright | Hibernation and disconnects are tested in the real Workers runtime |
+| CI and deployment | Workers Builds | GitHub Actions would need a Cloudflare key. Each branch gets a preview |
 
-### Svelteを選ぶ理由
+### Why Svelte
 
-このアプリの見せ場は、カードを出す、めくる、並び替わるという動きです。Svelteはこれらに使う`crossfade`と`flip`を標準で備えています。実装では、手札に選択の印を残すため`crossfade`は使わず、ブラウザ標準の`element.animate()`でカードの複製を飛ばしています。
+The app is at its best when cards move: played, turned over, and rearranged. Svelte has transitions and list animations built in.
 
-カードが手札から席へ移る最小の画面を両方で作り、本番ビルドのJavaScriptを比べました。
+We built the smallest page that moves a card from the hand to a seat in both frameworks and compared the production JavaScript.
 
-| | gzip後 |
+| | After gzip |
 |---|---|
 | Svelte 5 | 17.9 KB |
-| React 19 + Motion | 117.6 KB |
+| React 19 with Motion | 117.6 KB |
 
-この数字は土台の差です。アプリのコードが増えるほど、比率は縮みます。
+This is the difference between the two starting points. The ratio shrinks as the app grows.
 
-弱点もあります。`svelte-check`のTypeScript 7対応は実験的で、`@sveltejs/ts-content-mapper`が必要です。問題が出たら、TypeScriptを6系に下げます。
+The card that flies to a seat does not use Svelte's `crossfade`, because the chosen card stays marked in the hand. It is a copy moved with the browser's `element.animate()`.
 
-### Voidを使わない理由
+There is a drawback. TypeScript 7 support in `svelte-check` is experimental and needs `@sveltejs/ts-content-mapper`. If it causes trouble, move back to TypeScript 6.
 
-Voidの`defineRoom()`は、型付きのWebSocketと再接続を備えた部屋の仕組みです。用途は近いものの、1.22.0の時点で次の2つができません。
+### Why not Void
 
-- 部屋にアラームを設定できない。離席した人を外す処理と、8時間後の削除に必要。
-- 部屋を作る場所を指定できない。
+Void's `defineRoom()` offers rooms with typed WebSocket messages and reconnection. That is close to what this app needs, but version 1.22.0 cannot do two things:
 
-`defineDurableState()`にはアラームがありますが、WebSocketの部屋とは別のDurable Objectになります。部屋の状態が2か所に分かれるので採りません。データベース、認証、サーバー描画といったVoidの他の機能も、このアプリでは使いません。
+- Set an alarm on a room. The app needs one to remove absent people and to delete the room after 8 hours.
+- Choose where a room is created.
 
-`defineRoom()`がアラームに対応したら、見直す価値があります。
+`defineDurableState()` has alarms, but it is a separate Durable Object from the WebSocket room, so the room's state would live in two places. The app also has no use for Void's database, authentication, or server rendering.
 
-## 主な設計判断
+Look at Void again if `defineRoom()` gains alarms.
 
-### ログインを作らない
+## Main design decisions
 
-ブラウザは初回に秘密の値を作り、`localStorage`に保存します。接続後の最初のメッセージで、名前と一緒に送ります。サーバーはその値のハッシュで席を見つけます。
+### No sign-in
 
-署名付きCookieは使いません。匿名で誰でも発行を受けられるなら、署名で守れるものが増えないからです。この方式なら、鍵の管理とログイン用のAPIが不要になります。
+On the first visit, the browser creates a secret and keeps it in `localStorage`. It sends the secret with the name in the first message after connecting. The server finds the seat by the secret's hash.
 
-- 秘密の値はURLに載せない。ログに残るのを防ぐため。
-- 他の参加者には、部屋ごとに作った公開用のIDだけを見せる。
-- 招待リンクを開いた人には、その部屋の画面で名前を聞く。ログイン画面への移動はない。
+There is no signed cookie. Anyone could get one anonymously, so a signature would protect nothing more. Without it, there are no keys to manage and no sign-in API.
 
-### 毎回、部屋の状態を丸ごと送る
+- The secret never appears in a URL, because URLs end up in logs.
+- Other people see only a public ID that is created per room.
+- Someone who opens an invitation is asked for a name on the room's own page. There is no separate sign-in page.
 
-変更があるたびに、受け取る人ごとの部屋の状態を全員へ送ります。公開前は、他の人のカードを含めません。
+### Send the whole room every time
 
-差分は送りません。部屋は最大30人なので、丸ごとでも小さく、取りこぼしや再接続のあとも次の1通で正しい状態に戻ります。リアクションは状態ではないので、保存せずにその場で配ります。
+After every change, each person receives the whole room as they may see it. Before the reveal, other people's cards are left out.
 
-### 操作にラウンド番号を付ける
+There are no partial updates. A room holds at most 30 people, so the whole state is small, and one message is enough to recover from a missed update or a reconnection. Reactions are not state. They are passed on and not stored.
 
-投票、公開、次のラウンドへの操作には、押した時点のラウンド番号を含めます。番号が今のラウンドと違えば、サーバーは無視します。同時押しや、遅れて届いた操作で部屋が壊れません。
+### Commands carry a round number
 
-### 在室は接続から求める
+Votes, reveals, and **Next round** include the round the person was looking at. The server ignores a command for any other round. Simultaneous or late commands therefore cannot damage the room.
 
-「接続中か」は保存せず、Durable Objectが持つ接続から毎回求めます。保存するのは、離席した時刻だけです。
+### Presence comes from connections
 
-| 離席からの時間 | 扱い |
+Whether someone is connected is not stored. It is worked out each time from the connections that the Durable Object holds. Only the time a person went away is stored.
+
+| Time away | What happens |
 |---|---|
-| 15秒未満 | 一時的な切断とみなし、自動公開はその人を待つ |
-| 15秒以上 | 自動公開の条件から外す |
-| 10分以上 | 席を外す。投票済みなら、次のラウンドまで残す |
+| Under 15 seconds | Treated as a brief drop. The automatic reveal waits for them |
+| 15 seconds or more | The automatic reveal no longer waits for them |
+| 10 minutes or more | The seat is removed. If they voted, it stays until the next round |
 
-最後の1人が離れてから8時間で、部屋のデータを消します。1つのDurable Objectが持てるアラームは1つなので、次に来る期限だけを設定します。時間の値は、使いながら調整します。
+The room's data is deleted 8 hours after the last person goes away. A Durable Object has only one alarm, so it is set for whichever deadline comes first.
 
-## データの形
+## Data
 
 ```ts
-type SeatKey = string & { readonly __brand: "SeatKey" }; // 秘密の値のハッシュ。外に出さない
-type SeatId = string & { readonly __brand: "SeatId" };   // 他の参加者に見せるID
+type SeatKey = string & Brand<"SeatKey">; // Hash of the secret. Never sent to anyone.
+type SeatId = string & Brand<"SeatId">;   // The ID other people see.
 
 interface RoomState {
 	schema: 1;
@@ -140,8 +140,8 @@ interface RoomState {
 	timer: { runningSince: number | null; accumulatedMs: number };
 	round: {
 		number: number;
-		votes: ReadonlyMap<SeatKey, Card>; // 未投票の人は含まない
-		revealedAt: number | null;    // nullなら投票中
+		votes: ReadonlyMap<SeatKey, Card>; // People who have not voted are absent.
+		revealedAt: number | null;         // Null while voting.
 	};
 	seats: ReadonlyMap<SeatKey, {
 		id: SeatId;
@@ -149,17 +149,17 @@ interface RoomState {
 		joinedAt: number;
 		awaySince: number | null;
 	}>;
-	idleSince: number | null;       // 全員が離席した時刻
+	idleSince: number | null; // When the last person went away.
 }
 ```
 
-投票を席ではなくラウンドに持たせます。次へ進む処理は、`round`を新しい値に置き換えるだけです。
+Votes belong to the round, not to the seat. Starting the next round only replaces `round`.
 
-状態は小さく、いつも全体を読むので、1つの値として保存します。履歴を足すときは、終わったラウンド用の表を別に作ります。
+The state is small and always read as a whole, so it is stored as one value. If history is added, finished rounds should go into their own table.
 
-## 通信
+## Messages
 
-クライアントからの操作は次のとおりです。
+The page sends these commands:
 
 ```ts
 type Command =
@@ -170,100 +170,70 @@ type Command =
 	| { t: "vote"; round: number; card: Card }
 	| { t: "reveal"; round: number }
 	| { t: "nextRound"; round: number }
-	| { t: "setDeck"; round: number; deck: DeckId } // 投票を消し、ラウンドを進める
+	| { t: "setDeck"; round: number; deck: DeckId } // Clears the votes and starts a new round.
 	| { t: "setMetric"; metric: MetricId }
 	| { t: "timer"; action: "pause" | "resume" | "reset" }
 	| { t: "react"; emoji: string };
 ```
 
-サーバーが送るのは、`state`（部屋の状態）、`reaction`、`rejected`（操作の拒否と理由）の3種類です。
+The server sends three kinds of message: `state` (the room), `reaction`, and `rejected` (a refused command and the reason).
 
-- サーバーは、受け取ったメッセージを必ず検証する。
-- 接続時に通信の版を確かめる。画面が古ければ再読み込みし、サーバーが古ければ少し待って再接続する。デプロイ直後は両者の版がずれるため。
-- 生存確認は自動応答で返す。部屋を休止から起こさない。
+- The server validates every message it receives.
+- The protocol version is checked on connecting. An outdated page reloads. If the server is the older one, the page waits and reconnects. The two can differ for a short time after a deployment.
+- Heartbeats are answered automatically, without waking a hibernating room.
 
-## コードの構成
+## Code layout
 
 ```text
 src/
-├─ shared/   デッキ、集計、通信の型と検証
+├─ shared/   decks, results, limits, message types and validation
 ├─ worker/
-│  ├─ index.ts   経路と接続数の制限
-│  ├─ room.ts    Durable Object。接続、保存、アラームだけを扱う
-│  └─ rules.ts   部屋のルール。純粋な関数で、Cloudflareに依存しない
-└─ web/      Svelteの画面
+│  ├─ index.ts     the route and the connection limit
+│  ├─ room.ts      the Durable Object: connections, storage, and alarms only
+│  ├─ rules.ts     the rules of a room, as pure functions independent of Cloudflare
+│  └─ address.ts   groups IP addresses for the limits
+└─ web/      the Svelte pages
 ```
 
-`rules.ts`は`(状態, 操作, 時刻)`から次の状態を返します。`room.ts`はその結果を保存し、送信します。デッキとメッセージの型は、画面とサーバーで同じファイルを使います。
+`rules.ts` takes the state, a command, and the time, and returns the next state. `room.ts` stores and sends the result. The page and the server share the same files for decks and messages.
 
-## 安全性と費用
+## Security and cost
 
-- 部屋のリンクを知る人は誰でも入れます。自動で作る部屋IDは推測しにくい乱数にします。
-- フォントと絵文字を含め、外部のサービスから何も読み込みません。CSPで`self`だけを許可します。
-- 無料枠で始められます。Durable Objectへのリクエストは1日10万回で、WebSocketの受信は20通を1回と数えます。10人で1時間使っても100回前後の見積もりです。
-- 無料枠を超えると、翌日（UTC）まで動かなくなります。業務で頼るなら月5ドルの有料プランにします。
+- Anyone with a room's link can join it. Generated room IDs are random and hard to guess.
+- The app loads nothing from other services, including fonts and emoji. The content security policy enforces this.
+- The app runs on the free plan. Durable Objects allow 100,000 requests a day, and 20 incoming WebSocket messages count as one request. Ten people using a room for an hour should need about 100 requests. This is an estimate, not a measurement.
+- Past the free limit, the app stops until the next day in UTC. If people depend on it for work, use the paid plan, which starts at 5 dollars a month.
 
-### 大量アクセスへの対策
+### Protection against floods
 
-現行アプリは、Supabaseの匿名ログインの回数制限に頼っています。新アプリにはログインがないので、次の層で守ります。
+There is no sign-in to limit, so the protection is in layers:
 
-| 層 | 対策 | 防ぐもの |
+| Layer | Measure | What it stops |
 |---|---|---|
-| Cloudflare | 自動のDDoS対策 | 大規模な攻撃 |
-| WAF | `/api/*`をIPごとに10秒単位で制限 | 1か所からの連続接続。Workerが動く前に止める |
-| Worker | 経路と部屋IDの形式を確かめ、Rate Limitingで接続を制限 | 不正な要求と、ゆっくり続く連続接続 |
-| Room | 名乗るまで何も保存しない。新しい部屋の作成は、参加より厳しく制限する | 空の部屋の大量作成 |
-| Room | 30人まで。1通1KBまで。送りすぎた接続は切る | 接続後の大量送信 |
+| Cloudflare | Automatic DDoS protection | Large attacks |
+| WAF | Limits `/api/rooms/` per IP over 10 seconds | Rapid connections from one place, before the Worker runs |
+| Worker | Checks the path and room ID, then limits connections | Invalid requests and slower repeated connections |
+| Room | Stores nothing until someone gives a name. Creating rooms is limited more strictly than joining | Large numbers of empty rooms |
+| Room | Caps people, connections, message length, and message rate | Floods after connecting |
 
-- WAFの制限は独自ドメインにだけ効く。試用が終わったら`workers.dev`のURLを無効にする。無料プランで作れる規則は1つ。
-- 同じオフィスの人は同じIPになる。IPごとの制限は、30人が一斉に入り直しても届かない値にする。
-- WorkerのRate Limitingは拠点ごとの概算で、厳密な上限ではない。
-- 多数のIPから少しずつ送る攻撃は、これらでは防ぎきれない。無料プランなら、1日の上限に達して止まる。有料プランなら、Durable Objectsの支出上限を設定する。
-- 実際に悪用されたら、部屋の作成時だけTurnstileを求める。最初からは入れない。
+- The WAF limit only works on the custom domain. That is why the production `workers.dev` URL is off. The free plan allows one such rule.
+- People in one office share an IP address. The limits per IP leave room for 30 people to reconnect at once.
+- The Worker's rate limit is counted per Cloudflare location and is approximate.
+- These measures do not fully stop a slow attack from many addresses. On the free plan, the app stops at the daily limit. On the paid plan, set a spending limit for Durable Objects.
+- If someone does abuse the app, require Turnstile for creating rooms.
 
-## 試作で確かめたこと
+## What has been verified
 
-使い捨ての試作をローカルのWorkers実行環境で動かし、次の5つが通りました。
+Measured on 2027-01-01 from Japan, against the `workers.dev` deployment:
 
-- 全員が投票するまで、他の人のカードが送られない。
-- `Next round`を2人が同時に押しても、1回だけ進む。
-- 部屋が休止しても、接続と投票が残る。
-- 接続がすべて切れても、同じ席と投票に戻れる。
-- 離席した人の席を、アラームで外せる。
-
-画面とWorkerを1つにまとめたビルドも通りました。
-
-## デプロイして確かめたこと
-
-2027-01-01に、日本の回線から`workers.dev`の環境を測りました。
-
-| 項目 | 結果 |
+| Item | Result |
 |---|---|
-| `ping`の往復（新しい部屋3つ、各100回） | 中央値16〜23ms、95パーセンタイル38〜55ms |
-| 新しい部屋で最初の状態が届くまで | 232〜326ms |
-| プレビューと本番で同じ部屋IDを開く | 別の部屋になる |
-| PRへのpushからプレビューの公開まで | 約1分。検査とテストを含む |
-| 30秒ごとに`ping`を送る接続を7分間放置する | 切れない |
+| `ping` round trip, 3 new rooms, 100 pings each | Median 16 to 23 ms, 95th percentile 38 to 55 ms |
+| Time until a new room sends its first state | 232 to 326 ms |
+| The same room ID opened in a preview and in production | Separate rooms |
+| Time from a push to a published preview | About 1 minute, including checks and tests |
+| A connection left idle for 7 minutes, with a `ping` every 30 seconds | Stays open |
 
-`ping`は自動応答なので、部屋の処理時間を含みません。測定は1台のPCから、関西の拠点（KIX）を通して行いました。
+The runtime answers `ping` itself, so the round trip does not include the room's own work. All measurements came from one computer through the Kansai location (KIX).
 
-## まだ確かめていないこと
-
-| 項目 | 確かめる時期 |
-|---|---|
-| スマホのスリープからの復帰 | 画面の実装後、実機で確認 |
-
-`cloudflare.config.ts`はオープンベータです。仕様が変わっても影響は設定ファイルに限られます。
-
-## 進め方
-
-1. **土台:** 空の画面と部屋を`workers.dev`に出し、CIとプレビューを通す。
-2. **部屋:** ルールとDurable Objectを作り、ルールと切断のテストを書く。
-3. **画面:** 現行のデザインで全機能を作る。
-4. **演出:** カードを出す、めくる、祝う動きを仕上げる。
-5. **試用:** 実際の見積もりで使い、現行アプリと比べる。
-6. **付け替え:** `poker.pipepasta.com`を新アプリに向ける。
-
-### 付け替えの手順
-
-[付け替えの手順書](cutover.md)を参照してください。
+`cloudflare.config.ts` is in open beta. If its format changes, only that file should be affected.

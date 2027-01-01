@@ -1,77 +1,77 @@
-# 土台とデプロイ 実装計画
+# Foundation and deployment implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> Completed on 2027-01-01. This is a record of the first pull request. File names and behavior have changed since. See the [detailed design](../detailed-design.md) for the current state.
 
-**Goal:** `workers.dev`で空の部屋に2人がつながり、互いの接続を画面で確認できる状態にする。
+**Goal:** Two people can connect to an empty room on `workers.dev` and see each other's connection on the page.
 
-**Architecture:** 1つのWorkerが静的アセットとWebSocketの入口を持ち、部屋ごとのDurable Objectへ渡す。このPRの部屋は接続数だけを知らせ、投票と保存は持たない。部屋の中身は3つ目のPRで置き換える。
+**Architecture:** One Worker serves the static assets and the WebSocket route, and forwards each connection to the Durable Object of its room. In this pull request, a room only reports the number of connections. It has no votes and stores nothing. The third pull request replaces it.
 
-**Tech Stack:** Vite+ 1.12、`cf` 1.4、`@cloudflare/vite-plugin` 2.2、Svelte 5.64、Tailwind CSS 4.3、TypeScript 7.1、Vitest 5.1、`@cloudflare/vitest-plugin` 1.13、Playwright 1.66
+**Tech stack:** Vite+ 1.12, `cf` 1.4, `@cloudflare/vite-plugin` 2.2, Svelte 5.64, Tailwind CSS 4.3, TypeScript 7.1, Vitest 5.1, `@cloudflare/vitest-plugin` 1.13, Playwright 1.66
 
-**Spec:** [アーキテクチャ](../architecture.md)、[詳細設計](../detailed-design.md)
+**Spec:** [architecture](../architecture.md), [detailed design](../detailed-design.md)
 
-## Global Constraints
+## Global constraints
 
-- Cloudflare以外の外部サービスを、実行時に使わない。
-- 設定は`cloudflare.config.ts`に書く。wranglerの設定ファイルは作らない。
-- 部屋IDは、NFCに正規化して`^[\p{L}\p{N}_-]{1,12}$`に一致するものだけを受け付ける。
-- Durable Objectには`exports.Room`で接続し、`locationHint: "apac-ne"`を付ける。名前付きのバインディングは、プレビューで本番の部屋につながるので使わない。
-- 画面の文言は英語にする。
-- パッケージ管理はpnpm。
-- 旧アプリ、`poker.pipepasta.com`、DNSには触れない。
-- デプロイとCloudflareの設定変更は、利用者の確認を得てから行う。
+- Use no service other than Cloudflare at run time.
+- Put the configuration in `cloudflare.config.ts`. Do not create a Wrangler configuration file.
+- Normalize room IDs to NFC and accept only those that match `^[\p{L}\p{N}_-]{1,12}$`.
+- Reach the Durable Object through `exports.Room` with `locationHint: "apac-ne"`. Do not use a named binding, because previews would reach production rooms.
+- Write the interface text in English.
+- Use pnpm.
+- Do not touch the old app, `poker.pipepasta.com`, or DNS.
+- Get the user's approval before deploying or changing Cloudflare settings.
 
-## Review Focus
+## Review focus
 
-- 部屋IDが日本語でURLエンコードされている。同じ部屋につながるべき（タスク2）。
-- 部屋IDの`%`の並びが壊れている。例外ではなく404を返すべき（タスク2）。
-- 休止した部屋に新しい人が入る。前からいた人も数に含まれるべき（タスク2）。
-- `/rooms/abc`を直接開く、または再読み込みする。404ではなく部屋の画面が出るべき（タスク3）。
-- タブを閉じる。残った人の表示から1人減るべき（タスク3）。
+- A Japanese room ID arrives URL-encoded. It should reach the same room (task 2).
+- A room ID has a broken `%` sequence. The answer should be 404, not an exception (task 2).
+- Someone joins a hibernating room. The people already there should be counted (task 2).
+- Someone opens or reloads `/rooms/abc` directly. The room's page should appear, not a 404 (task 3).
+- Someone closes their tab. The others should see one person fewer (task 3).
 
-## ファイル
+## Files
 
-| ファイル | 役割 |
+| File | Role |
 |---|---|
-| `cloudflare.config.ts` | Workerの設定 |
-| `vite.config.ts` | ビルド、lint、整形 |
-| `vitest.config.ts` | Workers実行環境でのテスト |
-| `tsconfig.json`、`src/web/tsconfig.json` | Worker用と画面用の型設定 |
-| `src/shared/protocol.ts` | 部屋IDの検証、このPRのメッセージ型 |
-| `src/worker/index.ts` | 経路と接続数の制限 |
-| `src/worker/room.ts` | 接続を数えるDurable Object |
-| `src/web/main.ts`、`App.svelte`、`app.css` | 接続を確かめる画面 |
-| `tests/worker.test.ts` | WorkerとDurable Objectのテスト |
-| `e2e/connect.spec.ts`、`playwright.config.ts` | 2つのブラウザでの確認 |
+| `cloudflare.config.ts` | Worker configuration |
+| `vite.config.ts` | Build, lint, and formatting |
+| `vitest.config.ts` | Tests in the Workers runtime |
+| `tsconfig.json`, `src/web/tsconfig.json` | Type settings for the Worker and the page |
+| `src/shared/protocol.ts` | Room ID check, and the message type of this pull request |
+| `src/worker/index.ts` | The route and the connection limit |
+| `src/worker/room.ts` | The Durable Object that counts connections |
+| `src/web/main.ts`, `App.svelte`, `app.css` | A page that shows the connection |
+| `tests/worker.test.ts` | Tests of the Worker and the Durable Object |
+| `e2e/connect.spec.ts`, `playwright.config.ts` | Checks with two browsers |
 
 ---
 
-### Task 1: 開発の土台
+### Task 1: Development setup
 
 **Files:**
-- Create: 上の表の設定ファイル、`package.json`、`index.html`、`.gitignore`、`src/web/*`、`src/worker/index.ts`
+- Create: the configuration files above, `package.json`, `index.html`, `.gitignore`, `src/web/*`, `src/worker/index.ts`
 
 **Interfaces:**
-- Produces: コマンド`pnpm dev`、`pnpm check`、`pnpm test`、`pnpm build`
+- Produces: the commands `pnpm dev`, `pnpm check`, `pnpm test`, and `pnpm build`
 
-- [ ] **Step 1: 雛形を作る**
+- [x] **Step 1: Create the scaffold**
 
-一時フォルダで`npx cf@1.4.0 init planning-poker-cf --package-manager pnpm`を実行し、生成された設定を移す。既存の`README.md`と`docs/`は残す。`WORLD`のバインディングと見本のテストは消す。
+Run `npx cf@1.4.0 init planning-poker-cf --package-manager pnpm` in a temporary folder and move the generated configuration over. Keep the existing `README.md` and `docs/`. Remove the `WORLD` binding and the sample test.
 
-- [ ] **Step 2: 画面の道具を足す**
+- [x] **Step 2: Add the tools for the page**
 
-依存: `svelte`、`valibot`。開発用の依存: `@sveltejs/vite-plugin-svelte`、`@sveltejs/ts-content-mapper`、`svelte-check`、`tailwindcss`、`@tailwindcss/vite`、`@playwright/test`。
+Dependencies: `svelte`, `valibot`. Development dependencies: `@sveltejs/vite-plugin-svelte`, `@sveltejs/ts-content-mapper`, `svelte-check`, `tailwindcss`, `@tailwindcss/vite`, `@playwright/test`.
 
-Svelteを標準の道具で扱うには、次の設定が要る。
+The standard tools need these settings to handle Svelte:
 
 - `vite.config.ts`: `plugins: [svelte(), tailwindcss(), cloudflare()]`
-- `vite.config.ts`の`fmt`: `{ useTabs: true, svelte: true }`。ないと`.svelte`が整形されない。
-- `vite.config.ts`の`lint.globals`: `$state`、`$props`、`$derived`、`$effect`を`"readonly"`。ないと`no-undef`になる。
-- `src/web/tsconfig.json`: 最上位に`"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }]`。ないと型検査が失敗する。`lib`に`dom`と`dom.iterable`を加える。
+- `fmt` in `vite.config.ts`: `{ useTabs: true, svelte: true }`. Without it, `.svelte` files are not formatted.
+- `lint.globals` in `vite.config.ts`: `$state`, `$props`, `$derived`, and `$effect` as `"readonly"`. Without them, lint reports `no-undef`.
+- `src/web/tsconfig.json`: `"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }]` at the top level. Without it, type checking fails. Add `dom` and `dom.iterable` to `lib`.
 
-- [ ] **Step 3: Workerの設定を書く**
+- [x] **Step 3: Write the Worker configuration**
 
-`cloudflare.config.ts`の値:
+Values in `cloudflare.config.ts`:
 
 ```ts
 name: "planning-poker-cf",
@@ -81,41 +81,37 @@ previewUrls: true,
 observability: { enabled: true },
 ```
 
-- [ ] **Step 4: `pnpm check`に検査をまとめる**
+- [x] **Step 4: Put the checks into `pnpm check`**
 
-`cf workers types && vp check && svelte-check --tsconfig src/web/tsconfig.json`とする。
+Use `cf workers types && vp check && svelte-check --tsconfig src/web/tsconfig.json`.
 
-- [ ] **Step 5: 検査が型エラーを見つけることを確かめる**
+- [x] **Step 5: Make sure the checks find a type error**
 
-`App.svelte`に`const x: string = 1;`を一時的に入れ、`pnpm check`を実行する。
-Expected: `Type 'number' is not assignable to type 'string'`で失敗する。確かめたら消す。
+Put `const x: string = 1;` into `App.svelte` for a moment and run `pnpm check`.
+Expected: it fails with `Type 'number' is not assignable to type 'string'`. Remove the line afterwards.
 
-- [ ] **Step 6: 通ることを確かめてコミットする**
+- [x] **Step 6: Make sure everything passes, then commit**
 
 Run: `pnpm check && pnpm build`
-Expected: どちらも終了コード0。`.cloudflare/output/`に`bundle`と`assets`ができる。
+Expected: both exit with 0. `.cloudflare/output/` contains `bundle` and `assets`.
 
-```bash
-git add -A && git commit -m "chore: 開発の土台を追加"
-```
-
-### Task 2: 部屋への接続
+### Task 2: Connecting to a room
 
 **Files:**
-- Create: `src/shared/protocol.ts`、`src/worker/room.ts`
-- Modify: `src/worker/index.ts`、`cloudflare.config.ts`
+- Create: `src/shared/protocol.ts`, `src/worker/room.ts`
+- Modify: `src/worker/index.ts`, `cloudflare.config.ts`
 - Test: `tests/worker.test.ts`
 
 **Interfaces:**
 - Produces:
-  - `parseRoomId(raw: string): RoomId | null`。URLデコード済みの文字列を受け取る。`RoomId`はブランド型。
-  - `type ServerMessage = { t: "online"; count: number }`。このPRだけの仮の型。
+  - `parseRoomId(raw: string): RoomId | null`. Takes a URL-decoded string. `RoomId` is a branded type.
+  - `type ServerMessage = { t: "online"; count: number }`. A temporary type for this pull request.
   - `class Room extends DurableObject`
   - `GET /api/rooms/:id/ws`
 
-- [ ] **Step 1: 失敗するテストを書く**
+- [x] **Step 1: Write failing tests**
 
-`connect(path)`は、`exports.default.fetch`に`Upgrade: websocket`を付けて呼び、受信した`ServerMessage`を配列にためる補助関数とする。
+`connect(path)` is a helper that calls `exports.default.fetch` with `Upgrade: websocket` and collects the received `ServerMessage`s in an array.
 
 ```ts
 it("tells everyone how many people are connected", async () => {
@@ -157,41 +153,37 @@ it("answers ping without waking the room", async () => {
 });
 ```
 
-- [ ] **Step 2: 失敗を確かめる**
+- [x] **Step 2: Watch them fail**
 
 Run: `pnpm test`
-Expected: FAIL。`Room`が存在しない。
+Expected: FAIL, because `Room` does not exist.
 
-- [ ] **Step 3: 実装する**
+- [x] **Step 3: Implement**
 
-- `parseRoomId`: 正規化してから正規表現で調べる。
-- `index.ts`: 経路を調べ、`decodeURIComponent`の例外を404にする。`Upgrade`がなければ426、`JOIN_LIMIT`を超えたら429を返す。制限のキーは`CF-Connecting-IP`。
-- `room.ts`: `ctx.acceptWebSocket`を使う。数は`ctx.getWebSockets()`のうち`readyState`が`OPEN`のものから毎回求め、メモリに持たない。自動応答は`ping`に`pong`。
-- `webSocketClose`では、受け取った接続を閉じてから全員に知らせる。
-- `cloudflare.config.ts`: `exports: { Room: exports.durableObject({ storage: "sqlite" }) }`と、`env: { JOIN_LIMIT: bindings.rateLimit({ namespace: "1001", simple: { limit: 120, period: 60 } }) }`。
+- `parseRoomId`: normalize, then test the pattern.
+- `index.ts`: check the path and answer 404 when `decodeURIComponent` throws. Answer 426 without `Upgrade`, and 429 beyond `JOIN_LIMIT`. The limit's key is `CF-Connecting-IP`.
+- `room.ts`: use `ctx.acceptWebSocket`. Count the sockets in `ctx.getWebSockets()` whose `readyState` is `OPEN` each time, and keep no count in memory. Answer `ping` with `pong` automatically.
+- In `webSocketClose`, close the socket, then tell everyone.
+- `cloudflare.config.ts`: `exports: { Room: exports.durableObject({ storage: "sqlite" }) }` and `env: { JOIN_LIMIT: bindings.rateLimit({ namespace: "1001", simple: { limit: 120, period: 60 } }) }`.
 
-- [ ] **Step 4: 通ることを確かめてコミットする**
+- [x] **Step 4: Make sure everything passes, then commit**
 
 Run: `pnpm check && pnpm test`
-Expected: 全件PASS。
+Expected: all PASS.
 
-```bash
-git add -A && git commit -m "feat: 部屋ごとのWebSocket接続を追加"
-```
-
-### Task 3: 接続を確かめる画面
+### Task 3: A page that shows the connection
 
 **Files:**
-- Modify: `src/web/App.svelte`、`src/web/app.css`
-- Create: `playwright.config.ts`、`e2e/connect.spec.ts`
+- Modify: `src/web/App.svelte`, `src/web/app.css`
+- Create: `playwright.config.ts`, `e2e/connect.spec.ts`
 
 **Interfaces:**
-- Consumes: `GET /api/rooms/:id/ws`、`ServerMessage`、`ping` / `pong`
-- Produces: `/rooms/:id`の画面。接続数と、`ping`を20回送った往復時間の中央値を表示する
+- Consumes: `GET /api/rooms/:id/ws`, `ServerMessage`, `ping` and `pong`
+- Produces: the page at `/rooms/:id`, with the number of connections and the median round trip of 20 pings
 
-- [ ] **Step 1: 失敗するテストを書く**
+- [x] **Step 1: Write failing tests**
 
-`playwright.config.ts`の`webServer`は`pnpm dev`とし、`baseURL`は環境変数`E2E_BASE_URL`で差し替えられるようにする。差し替えた時は`webServer`を起動しない。
+Set `webServer` in `playwright.config.ts` to `pnpm dev`. Let the environment variable `E2E_BASE_URL` replace `baseURL`, and do not start `webServer` in that case.
 
 ```ts
 test("two people see each other arrive and leave", async ({ browser }) => {
@@ -218,75 +210,67 @@ test("shows the round trip time", async ({ page }) => {
 });
 ```
 
-- [ ] **Step 2: 失敗を確かめる**
+- [x] **Step 2: Watch them fail**
 
 Run: `pnpm exec playwright install chromium && pnpm exec playwright test`
-Expected: FAIL。`1 connected`が見つからない。
+Expected: FAIL, because `1 connected` is not found.
 
-- [ ] **Step 3: 画面を実装する**
+- [x] **Step 3: Implement the page**
 
-`location.pathname`から部屋IDを取り、接続する。`/`では`Open a room URL to connect.`と表示する。往復時間は`performance.now()`で1回ずつ順に測る。再接続は4つ目のPRで作るので、ここでは入れない。
+Take the room ID from `location.pathname` and connect. At `/`, show `Open a room URL to connect.` Measure the round trips one after another with `performance.now()`. Reconnecting comes in the fourth pull request, so leave it out.
 
-- [ ] **Step 4: 通ることを確かめてコミットする**
+- [x] **Step 4: Make sure everything passes, then commit**
 
 Run: `pnpm check && pnpm test && pnpm exec playwright test`
-Expected: 全件PASS。
+Expected: all PASS.
 
-```bash
-git add -A && git commit -m "feat: 接続を確かめる画面を追加"
-```
-
-### Task 4: デプロイとプレビュー
+### Task 4: Deployment and previews
 
 **Files:**
-- Modify: `README.md`、`docs/architecture.md`
+- Modify: `README.md`, `docs/architecture.md`
 
 **Interfaces:**
-- Consumes: タスク1から3のコマンドと画面
+- Consumes: the commands and the page from tasks 1 to 3
 
-- [ ] **Step 1: 利用者の確認を得る**
+- [x] **Step 1: Get the user's approval**
 
-次の2つは利用者のアカウントに変更を加える。確認を得るまで進めない。
+Both of these change the user's accounts. Do not continue without approval.
 
-- Cloudflareへのログインと、`planning-poker-cf`というWorkerの作成。
-- GitHubリポジトリとWorkers Buildsの連携。Cloudflareの管理画面での操作が必要。
+- Signing in to Cloudflare and creating a Worker named `planning-poker-cf`.
+- Connecting the GitHub repository to Workers Builds, which is done in the Cloudflare dashboard.
 
-- [ ] **Step 2: 手元からデプロイする**
+- [x] **Step 2: Deploy from the local machine**
 
 Run: `pnpm cf deploy`
-Expected: `https://planning-poker-cf.<サブドメイン>.workers.dev`が表示される。
+Expected: it prints `https://planning-poker-cf.<subdomain>.workers.dev`.
 
-- [ ] **Step 3: 本番の環境で確かめる**
+- [x] **Step 3: Test the deployed site**
 
-Run: `E2E_BASE_URL=<表示されたURL> pnpm exec playwright test`
-Expected: 全件PASS。
+Run: `E2E_BASE_URL=<the printed URL> pnpm exec playwright test`
+Expected: all PASS.
 
-- [ ] **Step 4: 応答時間を測る**
+- [x] **Step 4: Measure the response time**
 
-デプロイした画面を日本の回線で開き、新しい部屋3つの往復時間を記録する。中央値が100msを超えたら、`locationHint`が効いているかを調べてから先へ進む。
+Open the deployed page from Japan and record the round trip for 3 new rooms. If the median is over 100 ms, find out whether `locationHint` works before going on.
 
-- [ ] **Step 5: Workers Buildsをつなぐ**
+- [x] **Step 5: Connect Workers Builds**
 
-| 項目 | 値 |
+| Item | Value |
 |---|---|
-| 本番のブランチ | `main` |
+| Production branch | `main` |
 | Build command | `pnpm check && pnpm test` |
 | Deploy command | `pnpm cf deploy` |
 | Preview command | `pnpm cf previews deploy` |
 
-PlaywrightはビルドにブラウザがないことがあるためCIに含めず、手元で実行する。
+The build environment may not have a browser, so Playwright runs locally and not in CI.
 
-- [ ] **Step 6: プレビューが本番と分かれていることを確かめる**
+- [x] **Step 6: Make sure previews are separate from production**
 
-PRを作り、プレビューと本番で同じ部屋IDを開く。
-Expected: どちらも`1 connected`のまま。
+Create a pull request and open the same room ID in the preview and in production.
+Expected: both show `1 connected`.
 
-`cf previews deploy`が使えなければ、エラーを記録し、プレビューをGitHub Actionsから作る案を検討する。
+If `cf previews deploy` does not work, record the error and consider creating previews from GitHub Actions.
 
-- [ ] **Step 7: 結果を書いてコミットする**
+- [x] **Step 7: Write down the results and commit**
 
-`README.md`に開発コマンドとURL、`architecture.md`の「まだ確かめていないこと」に測定結果を書く。
-
-```bash
-git add -A && git commit -m "docs: デプロイの手順と測定結果を追加"
-```
+Add the commands and the URL to `README.md`, and the measurements to `architecture.md`.
