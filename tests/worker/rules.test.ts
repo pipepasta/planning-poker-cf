@@ -93,6 +93,70 @@ describe("revealing", () => {
 	});
 });
 
+const spectate = (who: SeatKey, spectating = true) =>
+	t.send(who, { t: "setSpectating", spectating });
+
+describe("spectating", () => {
+	it("does not hold up the reveal", () => {
+		t.join(ann, bob, cat);
+		spectate(cat);
+		t.vote(ann, "5");
+		expect(t.revealed).toBe(false);
+		t.vote(bob, "8");
+		expect(t.revealed).toBe(true);
+	});
+
+	it("reveals when the last person without a vote starts spectating", () => {
+		t.join(ann, bob, cat);
+		t.vote(ann, "5");
+		t.vote(bob, "8");
+		spectate(cat);
+		expect(t.revealed).toBe(true);
+	});
+
+	it("does not reveal the only vote by itself", () => {
+		t.join(ann, bob);
+		spectate(bob);
+		t.vote(ann, "5");
+		expect(t.revealed).toBe(false);
+		t.send(bob, { t: "reveal", round: 1 });
+		expect(t.revealed).toBe(true);
+	});
+
+	it("takes back the vote and accepts none until the person votes again", () => {
+		t.join(ann, bob);
+		t.vote(ann, "5");
+		spectate(ann);
+		t.vote(ann, "8");
+		expect(t.room.round.votes.has(ann)).toBe(false);
+		spectate(ann, false);
+		t.vote(ann, "8");
+		expect(t.room.round.votes.get(ann)).toBe("8");
+	});
+
+	it("keeps the vote when the role does not change", () => {
+		t.join(ann, bob);
+		t.vote(ann, "5");
+		const before = t.room;
+		spectate(ann, false);
+		expect(t.room).toBe(before);
+	});
+
+	it("is decided by the seat when a person returns", () => {
+		t.join(ann, bob);
+		t.vote(ann, "5");
+		const who = { id: parse(SeatId, "other"), name: "ann", spectating: true };
+		t.state = accepted(join(t.room, ann, who, t.now));
+		expect(view(t.room, ann)?.seats[0]).toMatchObject({ spectating: false, card: "5" });
+	});
+
+	it("counts a stored seat without a role as a voter", () => {
+		t.join(ann, bob);
+		expect(t.room.seats.get(ann)?.spectating).toBeUndefined();
+		expect(view(t.room, ann)?.seats[0]?.spectating).toBe(false);
+	});
+});
+
 describe("rounds", () => {
 	it("start empty, with the timer running from zero", () => {
 		t.join(ann, bob);
@@ -207,7 +271,13 @@ describe("view", () => {
 		t.vote(ann, "5");
 		const cardSeenBy = (who: SeatKey) =>
 			view(t.room, who)?.seats.find(({ name }) => name === "ann");
-		expect(cardSeenBy(bob)).toEqual({ id: "id-key-ann", name: "ann", away: false, voted: true });
+		expect(cardSeenBy(bob)).toEqual({
+			id: "id-key-ann",
+			name: "ann",
+			away: false,
+			spectating: false,
+			voted: true,
+		});
 		expect(cardSeenBy(ann)).toMatchObject({ card: "5" });
 		t.vote(bob, "8");
 		expect(cardSeenBy(bob)).toMatchObject({ card: "5" });

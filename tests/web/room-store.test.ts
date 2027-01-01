@@ -93,6 +93,19 @@ it("uses the new name right away and after reconnecting", () => {
 	expect(socket.commands).toMatchObject([{ t: "hello", name: "Anna" }]);
 });
 
+it("shows the role of the seat, and asks for the same role after reconnecting", () => {
+	socket.join();
+	store.setSpectating(true);
+	expect(socket.commands.at(-1)).toEqual({ t: "setSpectating", spectating: true });
+	expect(store.spectating).toBe(false);
+	state({}, { spectating: true });
+	expect(store.spectating).toBe(true);
+	socket.drop();
+	vi.advanceTimersByTime(500);
+	socket.open();
+	expect(socket.commands).toMatchObject([{ t: "hello", spectating: true }]);
+});
+
 it("gives up the seat when leaving", () => {
 	socket.join();
 	store.leave();

@@ -176,17 +176,29 @@
 					Next round
 				</button>
 			</div>
-			{#key room.deck}
-				<Hand
-					deck={room.deck}
-					selected={store.myCard}
-					{disabled}
-					onselect={(card, element) => {
-						flyToSeat(element);
-						store.vote(card);
-					}}
-				/>
-			{/key}
+			{#if store.spectating}
+				<section
+					aria-label="Spectating"
+					class="flex flex-col items-center gap-3 px-3 py-6 text-center"
+				>
+					<p class="text-muted-foreground">You are spectating. Nobody waits for your vote.</p>
+					<button class="btn btn-quiet" {disabled} onclick={() => store.setSpectating(false)}>
+						Start voting
+					</button>
+				</section>
+			{:else}
+				{#key room.deck}
+					<Hand
+						deck={room.deck}
+						selected={store.myCard}
+						{disabled}
+						onselect={(card, element) => {
+							flyToSeat(element);
+							store.vote(card);
+						}}
+					/>
+				{/key}
+			{/if}
 			<ReactionBar {disabled} onreact={(emoji) => store.react(emoji)} />
 		{:else}
 			<p class="py-24 text-muted-foreground">Joining the table…</p>

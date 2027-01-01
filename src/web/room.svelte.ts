@@ -1,5 +1,5 @@
 import type { Card, DeckId } from "../shared/deck.ts";
-import type { Command, SeatId, ServerMessage, Snapshot } from "../shared/protocol.ts";
+import type { Command, SeatId, SeatView, ServerMessage, Snapshot } from "../shared/protocol.ts";
 import { PROTOCOL_VERSION } from "../shared/protocol.ts";
 import type { MetricId } from "../shared/results.ts";
 import type { OpenSocket, Status } from "./connection.ts";
@@ -43,7 +43,12 @@ export class RoomStore {
 		this.#identity = identity;
 		this.#connection = new Connection({
 			openSocket,
-			hello: () => ({ t: "hello", secret: identity.secret, name: identity.name ?? "Guest" }),
+			hello: () => ({
+				t: "hello",
+				secret: identity.secret,
+				name: identity.name ?? "Guest",
+				spectating: identity.spectating,
+			}),
 			onMessage: (message) => this.#receive(message),
 			onStatus: (status) => {
 				this.status = status;
@@ -59,7 +64,15 @@ export class RoomStore {
 	}
 
 	get #confirmedCard(): Card | undefined {
-		return this.room?.seats.find(({ id }) => id === this.room?.me)?.card;
+		return this.#mySeat?.card;
+	}
+
+	get spectating(): boolean {
+		return this.#mySeat?.spectating ?? this.#identity.spectating;
+	}
+
+	get #mySeat(): SeatView | undefined {
+		return this.room?.seats.find(({ id }) => id === this.room?.me);
 	}
 
 	serverNow(): number {
@@ -122,6 +135,12 @@ export class RoomStore {
 			this.#connection.send({ t: "rename", name: this.#identity.name });
 		}
 		return true;
+	}
+
+	setSpectating(spectating: boolean): void {
+		if (this.#connection.send({ t: "setSpectating", spectating })) {
+			this.#identity.spectating = spectating;
+		}
 	}
 
 	get #round(): number {

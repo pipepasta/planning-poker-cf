@@ -19,7 +19,7 @@ src/
 └─ web/
    ├─ App.svelte          picks the screen and applies the theme
    ├─ route.svelte.ts     reads and changes the URL
-   ├─ identity.svelte.ts  stores the secret, name, and theme
+   ├─ identity.svelte.ts  stores the secret, name, theme, and role
    ├─ connection.ts       connects and reconnects, independent of Svelte
    ├─ room.svelte.ts      the room state that the screens read
    ├─ reveal.svelte.ts    the sequence of the reveal
@@ -40,7 +40,7 @@ type Outcome =
 	| { ok: false; reason: "room_full" | "invalid_card" };
 
 createRoom(now): RoomState
-join(state, key, { id, name }, now): Outcome
+join(state, key, { id, name, spectating }, now): Outcome
 apply(state, key, command, now): Outcome
 settle(state, online, now): RoomState | null   // Null means delete the room.
 nextDeadline(state, now): number | null
@@ -53,13 +53,14 @@ view(state, key): Snapshot | null              // Null without a seat.
 
 | Command | Result |
 |---|---|
-| `vote` | Places the person's vote. They can still change it after the reveal |
+| `vote` | Places the person's vote. They can still change it after the reveal. Does nothing for a spectator |
 | `reveal` | Reveals the cards. Does nothing if they are already revealed |
 | `nextRound` | Adds one to the round number, clears the votes, and starts the timer from zero |
 | `setDeck` | Changes the deck and does what `nextRound` does. Does nothing for the current deck. If the new deck cannot show the current result, switches to Scrum |
 | `setMetric` | Changes the result shown and keeps the votes. Does nothing if the deck cannot show it |
 | `timer` | Pauses, resumes, or resets. Pausing a paused timer or resuming a running one does nothing |
 | `rename` | Changes the name |
+| `setSpectating` | Changes the role between voter and spectator, and removes the person's vote. Does nothing if they already have the role |
 | `leave` | Removes the seat and the vote. Sent when someone leaves the room's page within the app |
 
 A command whose `round` is not the current one returns the state unchanged. It is not an error. The sender still receives the latest state, so their page catches up.
@@ -75,7 +76,7 @@ A command whose `round` is not the current one returns the state unchanged. It i
    - They are not revealed yet.
    - At least one person is connected.
    - There are at least two votes.
-   - Everyone who is connected, or has been away for less than 15 seconds, has voted.
+   - Every voter who is connected, or has been away for less than 15 seconds, has voted.
 
 ### `nextDeadline`: when something next happens
 
@@ -142,7 +143,7 @@ One person with several tabs has several connections to one seat. They are onlin
 1. The page sends `hello`.
 2. The server hashes the secret with SHA-256 and looks for the seat.
 3. If the room does not exist, the server checks the limit on new rooms and creates it.
-4. The person gets their seat back, or a new one with a random public ID.
+4. The person gets their seat back, or a new one with a random public ID and the role from `hello`. A returning person keeps the role of their seat.
 
 A connection belongs to one person. Saying hello as someone else closes it as a bad message.
 
@@ -154,7 +155,7 @@ Hashing and rate limiting both wait, and the room can change in the meantime. Th
 
 ### Connecting
 
-The page opens a WebSocket to `GET /api/rooms/:id/ws?v=1`. `v` is the protocol version, which the room checks.
+The page opens a WebSocket to `GET /api/rooms/:id/ws?v=2`. `v` is the protocol version, which the room checks.
 
 A room ID is normalized to NFC and must match `^[\p{L}\p{N}_-]{1,12}$`. Generated IDs have 8 characters from a set of 32 that leaves out look-alikes. That gives about a trillion possibilities.
 
@@ -180,6 +181,7 @@ interface Snapshot {
 		id: SeatId;
 		name: string;
 		away: boolean;
+		spectating: boolean;
 		voted: boolean;
 		card?: Card; // After the reveal, or on the recipient's own seat.
 	}[];
@@ -204,7 +206,7 @@ A browser hides the details of an HTTP error during connection. When the page ne
 | Item | Value |
 |---|---|
 | Name | 1 to 24 characters as people see them, at least one of them visible |
-| Seats in a room | 30 |
+| Seats in a room | 30, including spectators |
 | Connections to a room | 100, or 200 including those still closing. 60 from one IP address. Beyond that, the room counts as full |
 | Message length | 1,024 characters |
 | Messages on one connection | 20 at once, then 5 a second |
@@ -257,6 +259,8 @@ The screen responds to the room's state:
 
 - **Reveal cards** is the highlighted button while voting, and **Next round** after the reveal. They never change places.
 - **Reveal cards** is disabled until someone votes.
+- Spectators are listed by name below the cards, and the vote count leaves them out.
+- A spectator sees a **Start voting** button in place of the hand. A voter can become a spectator in the settings.
 - Someone alone in a room sees an invitation button.
 - The seat of someone away fades after 5 seconds, so a brief drop does not flicker.
 
@@ -275,7 +279,7 @@ The screen responds to the room's state:
 `reveal.svelte.ts` takes the reveal through `hidden → flipping → shown`:
 
 - It starts at `flipping` only for people who were watching the vote. Anyone who joins late, reloads, or missed the reveal while disconnected goes straight to `shown`.
-- Each card waits `min(70 ms, 600 ms ÷ people)` longer than the one before, so a large room takes no longer.
+- Each card waits `min(70 ms, 600 ms ÷ voters)` longer than the one before, so a large room takes no longer.
 - If the next round starts during the reveal, the rest is skipped.
 - Reaching consensus by changing a vote after the reveal is celebrated too.
 
@@ -294,6 +298,7 @@ With `prefers-reduced-motion`, nothing flies, turns, or falls. The content only 
 | `poker.secret` | 128 random bits |
 | `poker.name` | The name |
 | `poker.theme` | The theme |
+| `poker.spectating` | The role for a new seat, `yes` for a spectator. Without it, a voter |
 
 If the browser blocks storage, these live in memory until the tab is closed.
 
@@ -330,7 +335,7 @@ After any sequence of events, these must hold:
 
 - Before the reveal, what others voted makes no difference to what a person sees.
 - Seat keys never appear in what is sent.
-- Every vote belongs to a seat.
+- Every vote belongs to the seat of a voter.
 - The deck can show the chosen result.
 - Running `settle` twice gives the same result.
 - Nothing changes before `nextDeadline`, and something always changes at that time.

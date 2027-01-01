@@ -45,7 +45,7 @@ export class Reveal {
 			clearTimeout(this.#timer);
 			this.stage = "shown";
 		} else if (!before.revealed) {
-			this.#play(seats.length);
+			this.#play(seats.filter(({ spectating }) => !spectating).length);
 		} else if (this.stage === "shown" && consensus && !before.consensus) {
 			this.#options.onCelebrate();
 		}

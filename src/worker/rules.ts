@@ -14,6 +14,8 @@ export type SeatKey = InferOutput<typeof SeatKey>;
 export interface Seat {
 	readonly id: SeatId;
 	readonly name: string;
+	/** Optional because rooms are loaded from storage as they were saved. */
+	readonly spectating?: boolean;
 	readonly joinedAt: number;
 	readonly awaySince: number | null;
 }
@@ -74,7 +76,7 @@ const startNextRound = (state: RoomState, now: number): RoomState => ({
 export const join = (
 	state: RoomState,
 	key: SeatKey,
-	{ id, name }: Pick<Seat, "id" | "name">,
+	{ id, name, spectating }: Pick<Seat, "id" | "name" | "spectating">,
 	now: number,
 ): Outcome => {
 	const seat = state.seats.get(key);
@@ -86,7 +88,7 @@ export const join = (
 	}
 	return ok({
 		...state,
-		seats: withEntry(state.seats, key, { id, name, joinedAt: now, awaySince: null }),
+		seats: withEntry(state.seats, key, { id, name, spectating, joinedAt: now, awaySince: null }),
 	});
 };
 
@@ -132,6 +134,17 @@ export const apply = (
 	switch (command.t) {
 		case "rename":
 			return rename(state, key, seat, command.name);
+		case "setSpectating": {
+			const { spectating } = command;
+			if (spectating === (seat.spectating ?? false)) {
+				return ok(state);
+			}
+			return ok({
+				...state,
+				seats: withEntry(seats, key, { ...seat, spectating }),
+				round: { ...round, votes: withoutEntry(round.votes, key) },
+			});
+		}
 		case "leave":
 			return ok({
 				...state,
@@ -139,6 +152,9 @@ export const apply = (
 				round: { ...round, votes: withoutEntry(round.votes, key) },
 			});
 		case "vote":
+			if (seat.spectating) {
+				return ok(state);
+			}
 			if (!canPlay(state.deck, command.card)) {
 				return { ok: false, reason: "invalid_card" };
 			}
@@ -203,8 +219,8 @@ const shouldReveal = (
 	someoneHere &&
 	votes.size >= 2 &&
 	[...seats].every(
-		([key, { awaySince }]) =>
-			votes.has(key) || (awaySince !== null && now - awaySince >= LIMITS.graceMs),
+		([key, { awaySince, spectating }]) =>
+			spectating || votes.has(key) || (awaySince !== null && now - awaySince >= LIMITS.graceMs),
 	);
 
 /** Call after every event. Null means delete the room. */
@@ -254,9 +270,9 @@ export const view = (state: RoomState, key: SeatKey): Snapshot | null => {
 	const revealed = revealedAt !== null;
 	const seats = [...state.seats]
 		.toSorted(([, a], [, b]) => a.joinedAt - b.joinedAt || a.id.localeCompare(b.id))
-		.map(([owner, { id, name, awaySince }]): SeatView => {
+		.map(([owner, { id, name, awaySince, spectating = false }]): SeatView => {
 			const card = votes.get(owner);
-			const seat = { id, name, away: awaySince !== null, voted: card !== undefined };
+			const seat = { id, name, away: awaySince !== null, spectating, voted: card !== undefined };
 			return card !== undefined && (revealed || owner === key) ? { ...seat, card } : seat;
 		});
 	const { deck, metric, timer } = state;

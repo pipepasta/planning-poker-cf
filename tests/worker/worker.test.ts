@@ -42,15 +42,15 @@ class Client {
 		return new Client(response.webSocket);
 	}
 
-	static async join(room: string, name: string, address?: string) {
+	static async join(room: string, name: string, address?: string, spectating = false) {
 		const client = await Client.open(roomPath(room), address);
-		client.hello(name);
+		client.hello(name, spectating);
 		await client.until(({ seats }) => seats.some((seat) => seat.name === name));
 		return client;
 	}
 
-	hello(name: string) {
-		this.send({ t: "hello", secret: name.padEnd(22, "_"), name });
+	hello(name: string, spectating = false) {
+		this.send({ t: "hello", secret: name.padEnd(22, "_"), name, spectating });
 	}
 	send(command: Command) {
 		this.ws.send(JSON.stringify(command));
@@ -154,6 +154,17 @@ describe("playing", () => {
 		b.send({ t: "vote", round: 1, card: "8" });
 		await b.until(({ round }) => round.revealed);
 		expect(b.seat("ann")?.card).toBe("5");
+	});
+
+	it("reveals without waiting for a spectator, who sees the cards", async () => {
+		const a = await Client.join("watch", "ann");
+		const b = await Client.join("watch", "bob");
+		const c = await Client.join("watch", "cat", undefined, true);
+		expect(c.seat("cat")?.spectating).toBe(true);
+		a.send({ t: "vote", round: 1, card: "5" });
+		b.send({ t: "vote", round: 1, card: "8" });
+		await c.until(({ round }) => round.revealed);
+		expect(c.seat("ann")?.card).toBe("5");
 	});
 
 	it("advances once when two people press next round together", async () => {

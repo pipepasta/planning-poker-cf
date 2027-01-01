@@ -27,7 +27,7 @@ beforeEach(() => {
 			sockets.push(socket);
 			return socket;
 		},
-		hello: () => ({ t: "hello", secret: "s".repeat(22), name: "ann" }),
+		hello: () => ({ t: "hello", secret: "s".repeat(22), name: "ann", spectating: false }),
 		onMessage: () => {},
 		onStatus: (next) => statuses.push(next),
 		random: () => 1,
@@ -42,7 +42,9 @@ afterEach(() => {
 describe("connecting", () => {
 	it("says hello, and counts as open once the room answers", () => {
 		latest().open();
-		expect(latest().commands).toEqual([{ t: "hello", secret: "s".repeat(22), name: "ann" }]);
+		expect(latest().commands).toEqual([
+			{ t: "hello", secret: "s".repeat(22), name: "ann", spectating: false },
+		]);
 		expect(status()).toEqual({ state: "connecting" });
 		latest().join();
 		expect(status()).toEqual({ state: "open" });

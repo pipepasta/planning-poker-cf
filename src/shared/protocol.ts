@@ -1,5 +1,6 @@
 import type { InferOutput } from "valibot";
 import {
+	boolean,
 	brand,
 	integer,
 	literal,
@@ -48,10 +49,11 @@ const Round = pipe(number(), integer(), minValue(1));
 const Emoji = pipe(string(), regex(/^\p{RGI_Emoji}\uFE0F?$/v));
 
 const Command = variant("t", [
-	object({ t: literal("hello"), secret: Secret, name: Name }),
+	object({ t: literal("hello"), secret: Secret, name: Name, spectating: boolean() }),
 	object({ t: literal("sync") }),
 	object({ t: literal("react"), emoji: Emoji }),
 	object({ t: literal("rename"), name: Name }),
+	object({ t: literal("setSpectating"), spectating: boolean() }),
 	object({ t: literal("leave") }),
 	object({ t: literal("vote"), round: Round, card: picklist(ALL_CARDS) }),
 	object({ t: literal("reveal"), round: Round }),
@@ -83,6 +85,7 @@ export interface SeatView {
 	readonly id: SeatId;
 	readonly name: string;
 	readonly away: boolean;
+	readonly spectating: boolean;
 	readonly voted: boolean;
 	readonly card?: Card;
 }
@@ -101,7 +104,7 @@ export type ServerMessage =
 	| { readonly t: "reaction"; readonly id: string; readonly from: SeatId; readonly emoji: string }
 	| { readonly t: "rejected"; readonly reason: "invalid_card" };
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export const CLOSE = {
 	pageOutdated: 4000,

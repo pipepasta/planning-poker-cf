@@ -29,13 +29,18 @@ it("replaces stored values that are not valid", () => {
 	expect(identity.theme).toBe("pink");
 });
 
-it("remembers the name and theme", () => {
+it("remembers the name, theme, and role", () => {
 	const storage = memoryStorage();
 	const identity = new Identity(() => storage);
 	expect(identity.rename("  Aki ")).toBe(true);
 	expect(identity.rename(" ")).toBe(false);
 	identity.theme = "blue";
-	expect(new Identity(() => storage)).toMatchObject({ name: "Aki", theme: "blue" });
+	identity.spectating = true;
+	expect(new Identity(() => storage)).toMatchObject({
+		name: "Aki",
+		theme: "blue",
+		spectating: true,
+	});
 });
 
 it("works for the life of the page when storage is blocked", () => {

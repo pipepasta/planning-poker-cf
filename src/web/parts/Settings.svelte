@@ -7,6 +7,7 @@
 	import type { RoomStore } from "../room.svelte.ts";
 	import Dialog from "./Dialog.svelte";
 	import NameForm from "./NameForm.svelte";
+	import RolePicker from "./RolePicker.svelte";
 	import Segmented from "./Segmented.svelte";
 	import ThemePicker from "./ThemePicker.svelte";
 
@@ -67,6 +68,17 @@
 		<section class="flex flex-col gap-4">
 			{#if store}<h3 class="font-semibold">You</h3>{/if}
 			<NameForm name={identity.name} action="Save" onsave={saveName} />
+			{#if !store}
+				<RolePicker
+					spectating={identity.spectating}
+					onchange={(spectating) => (identity.spectating = spectating)}
+				/>
+			{:else if room}
+				<RolePicker
+					spectating={store.spectating}
+					onchange={(spectating) => store.setSpectating(spectating)}
+				/>
+			{/if}
 			<div>
 				<p class="caption mb-2" aria-hidden="true">Theme color</p>
 				<ThemePicker {identity} />

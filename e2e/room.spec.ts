@@ -46,6 +46,34 @@ test("two people vote, see the result and start the next round", async ({ browse
 	await expect(card(ann, "5")).toHaveAttribute("aria-pressed", "false");
 });
 
+test("people join as voters, and can switch to spectating and back", async ({ browser }) => {
+	const room = newRoom();
+	const ann = await join(browser, room, "Ann");
+	const bob = await join(browser, room, "Bob");
+	const cat = await join(browser, room, "Cat");
+	await expect(people(ann)).toHaveCount(3);
+	const spectators = ann.getByRole("list", { name: "Spectators" });
+	await button(cat, "Settings").click();
+	await cat.getByRole("dialog").getByText("Spectator", { exact: true }).click();
+	await button(cat, "Close").click();
+	await expect(spectators).toContainText("Cat");
+	await expect(people(ann)).toHaveCount(2);
+	await expect(card(cat, "5")).toHaveCount(0);
+
+	await card(ann, "5").click();
+	await expect(ann.getByText("1 / 2 voted")).toBeVisible();
+	await card(bob, "8").click();
+	await expect(result(cat)).toContainText("8");
+
+	await cat.reload();
+	await expect(spectators).toContainText("Cat");
+	await button(cat, "Start voting").click();
+	await expect(people(ann)).toHaveCount(3);
+	await expect(spectators).toBeHidden();
+	await card(cat, "5").click();
+	await expect(person(ann, "Cat")).toContainText("Cat, 5");
+});
+
 const flipDelays = (page: Page) =>
 	page.evaluate(() =>
 		document

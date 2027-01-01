@@ -40,7 +40,7 @@ export class FakeSocket implements Socket {
 	}
 }
 
-const SEAT = { id: ME, name: "ann", away: false, voted: false };
+const SEAT = { id: ME, name: "ann", away: false, spectating: false, voted: false };
 
 export const snapshot = (
 	changes: Partial<Snapshot> = {},

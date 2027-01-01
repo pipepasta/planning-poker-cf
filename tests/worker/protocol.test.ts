@@ -6,7 +6,8 @@ const named = (name: string) => parseCommand(JSON.stringify({ t: "rename", name 
 
 describe("parseCommand", () => {
 	it.each([
-		{ t: "hello", secret: SECRET, name: "Aki" },
+		{ t: "hello", secret: SECRET, name: "Aki", spectating: true },
+		{ t: "setSpectating", spectating: false },
 		{ t: "leave" },
 		{ t: "sync" },
 		{ t: "vote", round: 1, card: "0.5" },
@@ -30,7 +31,9 @@ describe("parseCommand", () => {
 		"null",
 		"[]",
 		JSON.stringify({ t: "unknown" }),
-		JSON.stringify({ t: "hello", secret: "short", name: "Aki" }),
+		JSON.stringify({ t: "hello", secret: "short", name: "Aki", spectating: false }),
+		JSON.stringify({ t: "hello", secret: SECRET, name: "Aki" }),
+		JSON.stringify({ t: "setSpectating", spectating: "yes" }),
 		JSON.stringify({ t: "vote", round: 1, card: "4" }),
 		JSON.stringify({ t: "vote", round: "1", card: "5" }),
 		JSON.stringify({ t: "vote", round: 1.5, card: "5" }),

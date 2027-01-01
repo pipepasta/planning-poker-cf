@@ -8,7 +8,8 @@ For exact behavior, see the [detailed design](detailed-design.md).
 |---|---|
 | Joining | A name is enough. Enter a room ID, create a room, or follow a link |
 | Voting | Pick from a Fibonacci or T-shirt deck, or skip. Nobody sees another person's card before the reveal |
-| Reveal | Happens by itself once everyone has voted. Anyone can also reveal by hand |
+| Spectating | Watch without voting. Switch between voter and spectator at any time |
+| Reveal | Happens by itself once every voter has voted. Anyone can also reveal by hand |
 | Result | Shows one of Average, Mode, or Scrum, chosen for the room. Celebrates consensus |
 | Flow | Start the next round. Pause, resume, and reset the timer |
 | Reactions | Send an emoji to everyone |
@@ -18,6 +19,7 @@ For exact behavior, see the [detailed design](detailed-design.md).
 These rules also hold:
 
 - A lost connection keeps the seat and the vote.
+- The automatic reveal never waits for a spectator, and a spectator never has a vote.
 - A missing vote is never turned into a Skip.
 - Two people who press **Next round** together advance one round, not two.
 - A person alone in a room gets no automatic reveal and no celebration.
@@ -108,6 +110,12 @@ There are no partial updates. A room holds at most 30 people, so the whole state
 
 Votes, reveals, and **Next round** include the round the person was looking at. The server ignores a command for any other round. Simultaneous or late commands therefore cannot damage the room.
 
+### A spectator is a seat that does not vote
+
+Voters and spectators both have a seat, which records the role. Names, presence, reactions, and the limit on people therefore work the same for both. Apart from voting, a spectator can do everything a voter can, so a facilitator can run the room without a vote.
+
+Everyone starts as a voter and can become a spectator in the settings. The browser remembers the last role chosen and sends it in `hello`. It applies only to a new seat. Someone who returns to their seat keeps its role, so an old tab that reconnects cannot take back a vote.
+
 ### Presence comes from connections
 
 Whether someone is connected is not stored. It is worked out each time from the connections that the Durable Object holds. Only the time a person went away is stored.
@@ -139,6 +147,7 @@ interface RoomState {
 	seats: ReadonlyMap<SeatKey, {
 		id: SeatId;
 		name: string;
+		spectating?: boolean; // Absent means a voter.
 		joinedAt: number;
 		awaySince: number | null;
 	}>;
@@ -156,8 +165,9 @@ The page sends these commands:
 
 ```ts
 type Command =
-	| { t: "hello"; secret: string; name: string }
+	| { t: "hello"; secret: string; name: string; spectating: boolean }
 	| { t: "rename"; name: string }
+	| { t: "setSpectating"; spectating: boolean }
 	| { t: "leave" }
 	| { t: "sync" }
 	| { t: "vote"; round: number; card: Card }
