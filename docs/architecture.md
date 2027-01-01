@@ -7,7 +7,7 @@ For exact behavior, see the [detailed design](detailed-design.md).
 | Area | Requirement |
 |---|---|
 | Joining | A name is enough. Enter a room ID, create a room, or follow a link |
-| Voting | Pick from a Fibonacci or T-shirt deck, or skip. Nobody sees another person's card before the reveal |
+| Voting | Pick from a Fibonacci or T-shirt deck, or skip. Take the vote back before the reveal. Nobody sees another person's card before the reveal |
 | Spectating | Watch without voting. Switch between voter and spectator at any time |
 | Reveal | Happens by itself once every voter has voted. Anyone can also reveal by hand |
 | Result | Shows one of Average, Mode, or Scrum, chosen for the room. Marks the lowest and highest votes when they differ. Celebrates consensus |
@@ -170,7 +170,7 @@ type Command =
 	| { t: "setSpectating"; spectating: boolean }
 	| { t: "leave" }
 	| { t: "sync" }
-	| { t: "vote"; round: number; card: Card }
+	| { t: "vote"; round: number; card: Card | null } // Null takes the vote back.
 	| { t: "reveal"; round: number }
 	| { t: "nextRound"; round: number }
 	| { t: "setDeck"; round: number; deck: DeckId } // Clears the votes and starts a new round.

@@ -145,6 +145,28 @@ test("nothing flies or falls for people who prefer less motion", async ({ browse
 	expect(moving).toBe(0);
 });
 
+test("pressing the chosen card again takes back the vote until the reveal", async ({ browser }) => {
+	const room = newRoom();
+	const ann = await join(browser, room, "Ann");
+	const bob = await join(browser, room, "Bob");
+	await card(ann, "5").dblclick();
+	await expect(person(bob, "Ann")).toContainText("Ann, voted");
+	await expect(card(ann, "5")).toHaveAttribute("aria-pressed", "true");
+
+	await card(ann, "5").press("Enter");
+	await expect(person(bob, "Ann")).toContainText("Ann, choosing");
+	await expect(card(ann, "5")).toHaveAttribute("aria-pressed", "false");
+	await card(bob, "8").click();
+	await expect(person(ann, "Bob")).toContainText("Bob, voted");
+
+	await card(ann, "3").click();
+	await expect(person(bob, "Ann")).toContainText("Ann, 3");
+	await card(ann, "3").press("Enter");
+	await button(ann, "React 👍").click();
+	await expect(bob.getByText("👍").first()).toBeVisible();
+	await expect(person(bob, "Ann")).toContainText("Ann, 3");
+});
+
 test("one person can reveal before everyone has voted", async ({ browser }) => {
 	const room = newRoom();
 	const ann = await join(browser, room, "Ann");

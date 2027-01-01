@@ -83,6 +83,26 @@ describe("revealing", () => {
 		expect(t.revealed).toBe(false);
 	});
 
+	it("waits for someone who took back their vote", () => {
+		t.join(ann, bob);
+		t.vote(ann, "5");
+		t.vote(ann, null);
+		expect(t.room.round.votes.has(ann)).toBe(false);
+		t.vote(bob, "8");
+		expect(t.revealed).toBe(false);
+		t.vote(ann, "3");
+		expect(t.revealed).toBe(true);
+	});
+
+	it("keeps a vote that someone tries to take back afterwards", () => {
+		t.join(ann, bob);
+		t.vote(ann, "5");
+		t.vote(bob, "8");
+		const before = t.room;
+		t.vote(ann, null);
+		expect(t.room).toBe(before);
+	});
+
 	it("lets people change their vote afterwards", () => {
 		t.join(ann, bob);
 		t.vote(ann, "5");

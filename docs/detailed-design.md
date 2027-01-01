@@ -53,7 +53,7 @@ view(state, key): Snapshot | null              // Null without a seat.
 
 | Command | Result |
 |---|---|
-| `vote` | Places the person's vote. They can still change it after the reveal. Does nothing for a spectator |
+| `vote` | Places the person's vote. They can still change it after the reveal. `null` takes the vote back, but only before the reveal, so the result does not lose a vote. Does nothing for a spectator |
 | `reveal` | Reveals the cards. Does nothing if they are already revealed |
 | `nextRound` | Adds one to the round number, clears the votes, and starts the timer from zero |
 | `setDeck` | Changes the deck and does what `nextRound` does. Does nothing for the current deck. If the new deck cannot show the current result, switches to Scrum |
@@ -156,7 +156,7 @@ Hashing and rate limiting both wait, and the room can change in the meantime. Th
 
 ### Connecting
 
-The page opens a WebSocket to `GET /api/rooms/:id/ws?v=2`. `v` is the protocol version, which the room checks.
+The page opens a WebSocket to `GET /api/rooms/:id/ws?v=3`. `v` is the protocol version, which the room checks.
 
 A room ID is normalized to NFC and must match `^[\p{L}\p{N}_-]{1,12}$`. Generated IDs have 8 characters from a set of 32 that leaves out look-alikes. That gives about a trillion possibilities.
 
@@ -235,9 +235,10 @@ connecting → open → waiting → connecting …
 
 ### Showing a vote early
 
-A chosen card is shown before the server answers. The page keeps `pending = { round, card }` and clears it when one of these happens:
+A chosen card is shown before the server answers. The page keeps `pending = { round, card }`, where a `null` card takes the vote back, and clears it when one of these happens:
 
-- The person's own seat shows the same card.
+- The person's own seat shows the same card, or none when the vote is taken back.
+- The cards are revealed before the vote is taken back. The vote then stays.
 - The round number changes.
 - The server sends `rejected`, or the connection is lost.
 
@@ -263,6 +264,7 @@ The screen responds to the room's state:
 - **Reveal cards** is disabled until someone votes.
 - Spectators are listed by name below the cards, and the vote count leaves them out.
 - A spectator sees a **Start voting** button in place of the hand. A voter can become a spectator in the settings.
+- Pressing the chosen card again takes back the vote until the reveal. The second click of a double click does nothing.
 - Someone alone in a room sees an invitation button.
 - The seat of someone away fades after 5 seconds, so a brief drop does not flicker.
 
@@ -289,7 +291,7 @@ With `prefers-reduced-motion`, nothing flies, turns, or falls. The content only 
 
 ### Accessibility
 
-- The arrow keys move through the hand. Enter or Space picks a card.
+- The arrow keys move through the hand. Enter or Space picks a card, or takes back the chosen one.
 - The result is announced through `aria-live="polite"`.
 - Each seat has one description: the name, whether they have voted, their card after the reveal, whether it is the lowest or highest, and whether they are away.
 
