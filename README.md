@@ -1,30 +1,32 @@
 # planning-poker-cf
 
-Cloudflareだけで動くプランニングポーカーです。https://poker.pipepasta.com で公開しています。
+Planning poker that runs entirely on Cloudflare. It is live at https://poker.pipepasta.com.
 
-ログインは不要です。リンクを共有すれば、投票、公開、集計、タイマー、リアクションを全員で使えます。
+There is no sign-in. Share a link, and everyone in the room can vote, reveal, see the result, use the timer, and send reactions.
 
-- [技術選定とアーキテクチャ](docs/architecture.md)
-- [詳細設計](docs/detailed-design.md)
+- [Technology choices and architecture](docs/architecture.md)
+- [Detailed design](docs/detailed-design.md)
 
-## 開発
+## Development
 
-Node.js 24とpnpmを使います。
+You need Node.js 24 and pnpm.
 
-| コマンド | 内容 |
+| Command | What it does |
 |---|---|
-| `pnpm install` | 依存パッケージを入れる |
-| `pnpm dev` | 開発サーバーを起動する |
-| `pnpm check` | 型、lint、整形を検査する |
-| `pnpm format` | 整形する |
-| `pnpm test` | Workers実行環境でテストする |
-| `pnpm test:e2e` | ブラウザでテストする。初回は`pnpm exec playwright install chromium`が必要 |
+| `pnpm install` | Installs the dependencies |
+| `pnpm dev` | Starts the development server |
+| `pnpm check` | Checks types, lint, and formatting |
+| `pnpm format` | Formats the code |
+| `pnpm test` | Runs the tests, with the Worker code in the Workers runtime |
+| `pnpm test:e2e` | Builds the app and tests it in a browser. Run `pnpm exec playwright install chromium` once first |
 
-デプロイ済みの環境をテストするには、`E2E_BASE_URL`にURLを指定して`pnpm test:e2e`を実行します。
+To test a deployed environment, set `E2E_BASE_URL` to its URL and run `pnpm test:e2e`.
 
-## デプロイ
+## Deployment
 
-| コマンド | 内容 |
+A merge to `main` deploys to production. A push to a pull request creates a preview. Workers Builds runs both.
+
+| Command | What it does |
 |---|---|
-| `pnpm run deploy` | 本番に出す |
-| `pnpm cf previews deploy` | 今のブランチのプレビューを作る。部屋は本番と分かれる |
+| `pnpm run deploy` | Deploys to production by hand |
+| `pnpm cf previews deploy` | Creates a preview of the current branch. Its rooms are separate from production |
