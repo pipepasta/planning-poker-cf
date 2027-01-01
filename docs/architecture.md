@@ -1,6 +1,6 @@
 # 技術選定とアーキテクチャ
 
-状態: 提案（2027-01-01）。承認後に実装計画を作ります。
+状態: 承認済み（2027-01-01）。具体的な動作は[詳細設計](detailed-design.md)を参照してください。
 
 ## 目的
 
@@ -122,8 +122,8 @@ Voidの`defineRoom()`は、型付きのWebSocketと再接続を備えた部屋�
 | 離席からの時間 | 扱い |
 |---|---|
 | 15秒未満 | 一時的な切断とみなし、自動公開はその人を待つ |
-| 15秒以上 | 席は薄く表示し、自動公開の条件から外す |
-| 10分以上 | 席を外す |
+| 15秒以上 | 自動公開の条件から外す |
+| 10分以上 | 席を外す。投票済みなら、次のラウンドまで残す |
 
 最後の1人が離れてから24時間で、部屋のデータを消します。1つのDurable Objectが持てるアラームは1つなので、次に来る期限だけを設定します。時間の値は、使いながら調整します。
 
@@ -149,6 +149,7 @@ interface RoomState {
 		joinedAt: number;
 		awaySince: number | null;
 	}>;
+	idleSince: number | null;       // 全員が離席した時刻
 }
 ```
 
@@ -164,6 +165,8 @@ interface RoomState {
 type Command =
 	| { t: "hello"; secret: string; name: string }
 	| { t: "rename"; name: string }
+	| { t: "leave" }
+	| { t: "sync" }
 	| { t: "vote"; round: number; card: Card }
 	| { t: "reveal"; round: number }
 	| { t: "nextRound"; round: number }
