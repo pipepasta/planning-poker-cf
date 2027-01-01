@@ -38,3 +38,21 @@ test("a room link answers clients that are not browsers, such as link previews",
 	expect(response.status()).toBe(200);
 	expect(response.headers()["content-type"]).toContain("text/html");
 });
+
+test("a quiet room keeps sending heartbeats", async ({ page }) => {
+	let pings = 0;
+	page.on("websocket", (socket) => {
+		if (socket.url().includes("/api/rooms/")) {
+			socket.on("framesent", ({ payload }) => {
+				pings += payload === "ping" ? 1 : 0;
+			});
+		}
+	});
+	await page.clock.install();
+	await page.goto(newRoom());
+	await expect(page.getByTestId("rtt")).toHaveText(/^\d+ ms$/);
+	const measured = pings;
+	await page.clock.runFor(61_000);
+	await expect.poll(() => pings).toBe(measured + 2);
+	await expect(page.getByText("1 connected")).toBeVisible();
+});

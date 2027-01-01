@@ -3,6 +3,7 @@
 	import { PING, PONG } from "../shared/protocol.ts";
 
 	const PING_COUNT = 20;
+	const HEARTBEAT_MS = 30_000;
 	const roomPath = /^\/rooms\/([^/]+)$/.exec(location.pathname)?.[1];
 
 	let online = $state<number>();
@@ -19,12 +20,14 @@
 		const socket = new WebSocket(`/api/rooms/${roomPath}/ws`);
 		const samples: Array<number> = [];
 		let sentAt = 0;
+		let heartbeat: ReturnType<typeof setInterval> | undefined;
 		const ping = () => {
 			sentAt = performance.now();
 			socket.send(PING);
 		};
 		socket.addEventListener("open", ping);
 		socket.addEventListener("close", () => {
+			clearInterval(heartbeat);
 			failed = true;
 		});
 		socket.addEventListener("message", ({ data }: MessageEvent<string>) => {
@@ -33,14 +36,22 @@
 				online = message.count;
 				return;
 			}
+			if (heartbeat !== undefined) {
+				return;
+			}
 			samples.push(performance.now() - sentAt);
 			if (samples.length < PING_COUNT) {
 				ping();
 			} else {
 				roundTripMs = median(samples);
+				// Cloudflare closes idle WebSockets. The room answers pings without waking.
+				heartbeat = setInterval(() => socket.send(PING), HEARTBEAT_MS);
 			}
 		});
-		return () => socket.close();
+		return () => {
+			clearInterval(heartbeat);
+			socket.close();
+		};
 	});
 </script>
 
