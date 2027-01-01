@@ -430,4 +430,12 @@ describe("refusing", () => {
 		const extra = await Client.open(roomPath("stuck"));
 		await extra.untilClosed(CLOSE.roomFull);
 	});
+
+	it("does not let one address take every connection of a room", async () => {
+		const address = newAddress();
+		await Promise.all(Array.from({ length: 60 }, () => Client.open(roomPath("hog"), address)));
+		const extra = await Client.open(roomPath("hog"), address);
+		await extra.untilClosed(CLOSE.roomFull);
+		await Client.join("hog", "ann");
+	});
 });

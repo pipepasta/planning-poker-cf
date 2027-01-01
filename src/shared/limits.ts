@@ -5,6 +5,7 @@ export const LIMITS = {
 	nameLength: 24,
 	seats: 30,
 	sockets: 100,
+	socketsPerAddress: 60,
 	heldSockets: 200,
 	messageLength: 1024,
 	messageBurst: 20,

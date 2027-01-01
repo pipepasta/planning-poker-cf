@@ -47,12 +47,12 @@ export class Room extends DurableObject<Cloudflare.Env> {
 
 	override fetch(request: Request): Response {
 		const { 0: client, 1: server } = new WebSocketPair();
+		const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
 		const refusal =
 			refuseVersion(new URL(request.url).searchParams.get("v")) ??
-			(this.hasSpace() ? null : CLOSE.roomFull);
+			(this.hasSpace(address) ? null : CLOSE.roomFull);
 		if (refusal === null) {
 			this.ctx.acceptWebSocket(server);
-			const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
 			server.serializeAttachment({ key: null, address, seenAt: Date.now() } satisfies Attachment);
 		} else {
 			// Browsers hide the status of a failed upgrade, so refuse with a close code.
@@ -233,10 +233,14 @@ export class Room extends DurableObject<Cloudflare.Env> {
 		return now - Math.max(pingedAt, seenAt) < LIMITS.silentMs;
 	}
 
-	private hasSpace(): boolean {
+	private hasSpace(address: string): boolean {
 		// Includes sockets whose peer never finishes the close handshake.
 		const held = this.ctx.getWebSockets();
 		if (held.length >= LIMITS.heldSockets) {
+			return false;
+		}
+		const sameAddress = held.filter((ws) => attachmentOf(ws).address === address);
+		if (sameAddress.length >= LIMITS.socketsPerAddress) {
 			return false;
 		}
 		const open = held.filter((ws) => ws.readyState === WebSocket.OPEN);
