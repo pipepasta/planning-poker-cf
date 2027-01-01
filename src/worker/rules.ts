@@ -7,7 +7,7 @@ import type { RoomCommand, SeatId, SeatView, Snapshot, Timer } from "../shared/p
 import type { MetricId } from "../shared/results.ts";
 import { metricsFor } from "../shared/results.ts";
 
-/** Identifies who owns a seat. Derived from the person's secret, so it never leaves the server. */
+/** Never send this to clients. */
 export const SeatKey = pipe(string(), brand("SeatKey"));
 export type SeatKey = InferOutput<typeof SeatKey>;
 
@@ -20,7 +20,6 @@ export interface Seat {
 
 export interface Round {
 	readonly number: number;
-	/** People who have not voted are absent. */
 	readonly votes: ReadonlyMap<SeatKey, Card>;
 	readonly revealedAt: number | null;
 }
@@ -32,7 +31,6 @@ export interface RoomState {
 	readonly timer: Timer;
 	readonly round: Round;
 	readonly seats: ReadonlyMap<SeatKey, Seat>;
-	/** When the last person disconnected. Null while someone is here. */
 	readonly idleSince: number | null;
 }
 
@@ -40,8 +38,7 @@ export type Outcome =
 	| { readonly ok: true; readonly state: RoomState }
 	| { readonly ok: false; readonly reason: "room_full" | "invalid_card" };
 
-// Every function here returns the state it was given when nothing changes,
-// so callers can tell whether there is anything to store by comparing the two.
+// Functions return the given state itself when nothing changes. Callers compare identity to skip writes.
 
 const DEFAULT_METRIC: MetricId = "scrum";
 
@@ -121,7 +118,6 @@ const changeTimer = (
 	}
 };
 
-/** A command for another round changes nothing, so a late or doubled press is harmless. */
 export const apply = (
 	state: RoomState,
 	key: SeatKey,
@@ -186,7 +182,7 @@ const settleSeats = (
 	let changed = false;
 	for (const [key, seat] of seats) {
 		const awaySince = online.has(key) ? null : (seat.awaySince ?? now);
-		// A voter keeps their seat until the round ends, so a shown result never changes by itself.
+		// Dropping a voter would change a revealed result.
 		if (awaySince !== null && now - awaySince >= LIMITS.seatMs && !round.votes.has(key)) {
 			changed = true;
 			continue;
@@ -211,10 +207,7 @@ const shouldReveal = (
 			votes.has(key) || (awaySince !== null && now - awaySince >= LIMITS.graceMs),
 	);
 
-/**
- * Brings the room in line with who is online and what time it is. Call it after
- * every event. Returns null when the room should be deleted.
- */
+/** Call after every event. Null means delete the room. */
 export const settle = (
 	state: RoomState,
 	online: ReadonlySet<SeatKey>,
@@ -234,7 +227,6 @@ export const settle = (
 		: { ...state, seats, idleSince, round };
 };
 
-/** When a settled room will next change with nobody touching it, or null if it never will. */
 export const nextDeadline = (state: RoomState, now: number): number | null => {
 	const online = new Set<SeatKey>();
 	const candidates = state.idleSince === null ? [] : [state.idleSince + LIMITS.roomMs];
@@ -253,7 +245,6 @@ export const nextDeadline = (state: RoomState, now: number): number | null => {
 	);
 };
 
-/** The room as the owner of `key` may see it, or null if they have no seat. */
 export const view = (state: RoomState, key: SeatKey): Snapshot | null => {
 	const me = state.seats.get(key)?.id;
 	if (me === undefined) {

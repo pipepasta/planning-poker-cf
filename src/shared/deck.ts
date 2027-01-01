@@ -17,7 +17,6 @@ export type DeckId = (typeof DECK_IDS)[number];
 export const ALL_CARDS = [...DECKS.fibonacci.cards, ...DECKS.tshirt.cards, SKIP] as const;
 export type Card = (typeof ALL_CARDS)[number];
 
-/** The deck's cards from smallest to largest, without Skip. */
 export const cardsOf = (deck: DeckId): ReadonlyArray<Card> => DECKS[deck].cards;
 
 export const canPlay = (deck: DeckId, card: Card): boolean =>

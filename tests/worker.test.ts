@@ -79,7 +79,7 @@ it("answers ping", async () => {
 
 it("limits connections from one address", async () => {
 	const headers = { Upgrade: "websocket", "CF-Connecting-IP": "203.0.113.9" };
-	// The limiter starts over when the clock enters a new minute, so allow for one reset.
+	// The limiter may reset once if the minute changes mid-test.
 	let allowed = 0;
 	let refused: number | undefined;
 	while (refused === undefined && allowed <= 240) {

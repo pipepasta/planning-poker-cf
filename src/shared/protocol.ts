@@ -27,20 +27,18 @@ import { METRIC_IDS } from "./results.ts";
 const RoomId = pipe(string(), normalize("NFC"), regex(/^[\p{L}\p{N}_-]{1,12}$/u), brand("RoomId"));
 export type RoomId = InferOutput<typeof RoomId>;
 
-/** Takes a decoded path segment. Returns null when it cannot name a room. */
 export const parseRoomId = (raw: string): RoomId | null => {
 	const result = safeParse(RoomId, raw);
 	return result.success ? result.output : null;
 };
 
-// Some letters, such as U+3164, draw nothing. A name needs at least one character people can see.
+// Some letters, such as U+3164, are invisible.
 const VISIBLE = /[[\p{L}\p{N}\p{P}\p{S}]--\p{Default_Ignorable_Code_Point}]/v;
 const Name = pipe(string(), trim(), maxGraphemes(LIMITS.nameLength), regex(VISIBLE));
 
-// 128 random bits in base64url.
 const Secret = pipe(string(), regex(/^[\w-]{22}$/));
 const Round = pipe(number(), integer(), minValue(1));
-// Pickers often add a variation selector to emoji that do not need one.
+// Pickers may add a redundant variation selector.
 const Emoji = pipe(string(), regex(/^\p{RGI_Emoji}\uFE0F?$/v));
 
 const Command = variant("t", [
@@ -58,7 +56,6 @@ const Command = variant("t", [
 ]);
 export type Command = InferOutput<typeof Command>;
 
-/** Commands that change the room. The others only concern the connection. */
 export type RoomCommand = Exclude<Command, { t: "hello" | "sync" | "react" }>;
 
 const RawCommand = pipe(string(), parseJson(), Command);
@@ -68,7 +65,6 @@ export const parseCommand = (raw: string): Command | null => {
 	return result.success ? result.output : null;
 };
 
-/** The name other people in the room see for a seat. Never the key that proves who owns it. */
 export const SeatId = pipe(string(), brand("SeatId"));
 export type SeatId = InferOutput<typeof SeatId>;
 
@@ -82,11 +78,9 @@ export interface SeatView {
 	readonly name: string;
 	readonly away: boolean;
 	readonly voted: boolean;
-	/** Present after the reveal, and always on the recipient's own seat once they voted. */
 	readonly card?: Card;
 }
 
-/** The room as one person may see it. */
 export interface Snapshot {
 	readonly deck: DeckId;
 	readonly metric: MetricId;

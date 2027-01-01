@@ -9,7 +9,6 @@ const NO_RESULT = "-";
 export const metricsFor = (deck: DeckId): ReadonlyArray<MetricId> =>
 	METRIC_IDS.filter((metric) => metric !== "average" || DECKS[deck].numeric);
 
-/** How many votes each card got, in deck order. Skip and cards nobody played are left out. */
 const tally = (deck: DeckId, votes: ReadonlyArray<Card>) =>
 	cardsOf(deck)
 		.map((card, position) => ({
@@ -54,6 +53,5 @@ export const resultOf = (metric: MetricId, deck: DeckId, votes: ReadonlyArray<Ca
 	return CALCULATE[metric](played);
 };
 
-/** Everyone who voted agrees. Someone who has not voted does not count, but a Skip does. */
 export const isConsensus = (votes: ReadonlyArray<Card>): boolean =>
 	votes.length >= 2 && votes[0] !== SKIP && votes.every((vote) => vote === votes[0]);

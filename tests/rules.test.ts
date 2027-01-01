@@ -29,7 +29,6 @@ const accepted = (outcome: Outcome): RoomState => {
 	return outcome.state;
 };
 
-/** A room driven the way the Durable Object drives it: every event is followed by settle. */
 class TestRoom {
 	now = 1_000_000;
 	online = new Set<SeatKey>();
@@ -396,7 +395,6 @@ describe("any sequence of events", () => {
 				checkRules(room);
 			}
 		}
-		// Guards the test itself: the rare paths must really be exercised.
 		expect(seen.autoReveal).toBeGreaterThan(20);
 		expect(seen.revealByAlarm).toBeGreaterThan(0);
 		expect(seen.deleted).toBeGreaterThan(20);
