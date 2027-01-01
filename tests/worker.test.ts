@@ -415,4 +415,19 @@ describe("refusing", () => {
 		await idle[0]?.untilClosed(CLOSE.roomFull);
 		expect(a.closed).toBeUndefined();
 	});
+
+	it("counts connections that never finish closing", async () => {
+		// Local clients always finish closing, so stand in for 200 that did not.
+		const closing = Array.from({ length: 200 }, () => {
+			const { 0: ws } = new WebSocketPair();
+			ws.accept();
+			ws.close(1000);
+			return ws;
+		});
+		await runInDurableObject(roomObject("stuck"), (_, ctx) => {
+			vi.spyOn(ctx, "getWebSockets").mockReturnValueOnce(closing);
+		});
+		const extra = await Client.open(roomPath("stuck"));
+		await extra.untilClosed(CLOSE.roomFull);
+	});
 });

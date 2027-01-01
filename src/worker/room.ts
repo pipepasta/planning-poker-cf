@@ -234,7 +234,12 @@ export class Room extends DurableObject<Cloudflare.Env> {
 	}
 
 	private hasSpace(): boolean {
-		const open = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+		// Includes sockets whose peer never finishes the close handshake.
+		const held = this.ctx.getWebSockets();
+		if (held.length >= LIMITS.heldSockets) {
+			return false;
+		}
+		const open = held.filter((ws) => ws.readyState === WebSocket.OPEN);
 		if (open.length < LIMITS.sockets) {
 			return true;
 		}
