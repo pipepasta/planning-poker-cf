@@ -48,8 +48,7 @@
 					/>
 					{#if voteCount > 0}
 						<p class="mt-2 text-sm text-muted-foreground">
-							Changing the deck clears {voteCount}
-							{voteCount === 1 ? "vote" : "votes"}.
+							Changing the deck clears {voteCount} {voteCount === 1 ? "vote" : "votes"}.
 						</p>
 					{/if}
 				</div>
