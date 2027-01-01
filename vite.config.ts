@@ -6,7 +6,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
 	plugins: [svelte(), tailwindcss(), cloudflare()],
-	fmt: { useTabs: true, svelte: true },
+	fmt: { useTabs: true, svelte: true, ignorePatterns: ["docs/**"] },
 	lint: {
 		extends: [workersLint],
 		env: workersLint.env,

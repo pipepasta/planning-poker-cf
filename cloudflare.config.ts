@@ -1,4 +1,4 @@
-import { defineConfig } from "cf/config";
+import { bindings, defineConfig, exports } from "cf/config";
 import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
@@ -7,6 +7,13 @@ export default defineConfig({
 		compatibilityDate: "2026-12-17",
 		entrypoint,
 		assets: { notFoundHandling: "single-page-application" },
+		exports: { Room: exports.durableObject({ storage: "sqlite" }) },
+		env: {
+			JOIN_LIMIT: bindings.rateLimit({
+				namespace: "1001",
+				simple: { limit: 120, period: 60 },
+			}),
+		},
 		workersDev: true,
 		previewUrls: true,
 		observability: { enabled: true },

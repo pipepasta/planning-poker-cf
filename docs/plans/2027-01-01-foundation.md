@@ -31,29 +31,27 @@
 
 ## ファイル
 
-| ファイル                                      | 役割                               |
-| --------------------------------------------- | ---------------------------------- |
-| `cloudflare.config.ts`                        | Workerの設定                       |
-| `vite.config.ts`                              | ビルド、lint、整形                 |
-| `vitest.config.ts`                            | Workers実行環境でのテスト          |
-| `tsconfig.json`、`src/web/tsconfig.json`      | Worker用と画面用の型設定           |
-| `src/shared/protocol.ts`                      | 部屋IDの検証、このPRのメッセージ型 |
-| `src/worker/index.ts`                         | 経路と接続数の制限                 |
-| `src/worker/room.ts`                          | 接続を数えるDurable Object         |
-| `src/web/main.ts`、`App.svelte`、`app.css`    | 接続を確かめる画面                 |
-| `tests/worker.test.ts`                        | WorkerとDurable Objectのテスト     |
-| `e2e/connect.spec.ts`、`playwright.config.ts` | 2つのブラウザでの確認              |
+| ファイル | 役割 |
+|---|---|
+| `cloudflare.config.ts` | Workerの設定 |
+| `vite.config.ts` | ビルド、lint、整形 |
+| `vitest.config.ts` | Workers実行環境でのテスト |
+| `tsconfig.json`、`src/web/tsconfig.json` | Worker用と画面用の型設定 |
+| `src/shared/protocol.ts` | 部屋IDの検証、このPRのメッセージ型 |
+| `src/worker/index.ts` | 経路と接続数の制限 |
+| `src/worker/room.ts` | 接続を数えるDurable Object |
+| `src/web/main.ts`、`App.svelte`、`app.css` | 接続を確かめる画面 |
+| `tests/worker.test.ts` | WorkerとDurable Objectのテスト |
+| `e2e/connect.spec.ts`、`playwright.config.ts` | 2つのブラウザでの確認 |
 
 ---
 
 ### Task 1: 開発の土台
 
 **Files:**
-
 - Create: 上の表の設定ファイル、`package.json`、`index.html`、`.gitignore`、`src/web/*`、`src/worker/index.ts`
 
 **Interfaces:**
-
 - Produces: コマンド`pnpm dev`、`pnpm check`、`pnpm test`、`pnpm build`
 
 - [ ] **Step 1: 雛形を作る**
@@ -104,13 +102,11 @@ git add -A && git commit -m "chore: 開発の土台を追加"
 ### Task 2: 部屋への接続
 
 **Files:**
-
 - Create: `src/shared/protocol.ts`、`src/worker/room.ts`
 - Modify: `src/worker/index.ts`、`cloudflare.config.ts`
 - Test: `tests/worker.test.ts`
 
 **Interfaces:**
-
 - Produces:
   - `parseRoomId(raw: string): RoomId | null`。URLデコード済みの文字列を受け取る。`RoomId`はブランド型。
   - `type ServerMessage = { t: "online"; count: number }`。このPRだけの仮の型。
@@ -150,12 +146,10 @@ it("treats an encoded Japanese ID as the same room", async () => {
 	await vi.waitFor(() => expect(a.received.at(-1)).toEqual({ t: "online", count: 2 }));
 });
 
-it.each([
-	"/api/rooms/%E0%A4%A/ws",
-	"/api/rooms/a%20b/ws",
-	"/api/rooms/abcdefghijklm/ws",
-	"/api/other",
-])("answers 404 to %s", async (path) => expect((await request(path)).status).toBe(404));
+it.each(["/api/rooms/%E0%A4%A/ws", "/api/rooms/a%20b/ws", "/api/rooms/abcdefghijklm/ws", "/api/other"])(
+	"answers 404 to %s",
+	async (path) => expect((await request(path)).status).toBe(404),
+);
 
 it("answers ping without waking the room", async () => {
 	const a = await connect("/api/rooms/r5/ws");
@@ -188,12 +182,10 @@ git add -A && git commit -m "feat: 部屋ごとのWebSocket接続を追加"
 ### Task 3: 接続を確かめる画面
 
 **Files:**
-
 - Modify: `src/web/App.svelte`、`src/web/app.css`
 - Create: `playwright.config.ts`、`e2e/connect.spec.ts`
 
 **Interfaces:**
-
 - Consumes: `GET /api/rooms/:id/ws`、`ServerMessage`、`ping` / `pong`
 - Produces: `/rooms/:id`の画面。接続数と、`ping`を20回送った往復時間の中央値を表示する
 
@@ -247,11 +239,9 @@ git add -A && git commit -m "feat: 接続を確かめる画面を追加"
 ### Task 4: デプロイとプレビュー
 
 **Files:**
-
 - Modify: `README.md`、`docs/architecture.md`
 
 **Interfaces:**
-
 - Consumes: タスク1から3のコマンドと画面
 
 - [ ] **Step 1: 利用者の確認を得る**
@@ -277,11 +267,11 @@ Expected: 全件PASS。
 
 - [ ] **Step 5: Workers Buildsをつなぐ**
 
-| 項目            | 値                        |
-| --------------- | ------------------------- |
-| 本番のブランチ  | `main`                    |
-| Build command   | `pnpm check && pnpm test` |
-| Deploy command  | `pnpm cf deploy`          |
+| 項目 | 値 |
+|---|---|
+| 本番のブランチ | `main` |
+| Build command | `pnpm check && pnpm test` |
+| Deploy command | `pnpm cf deploy` |
 | Preview command | `pnpm cf previews deploy` |
 
 PlaywrightはビルドにブラウザがないことがあるためCIに含めず、手元で実行する。
