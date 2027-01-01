@@ -140,10 +140,10 @@ interface RoomState {
 	timer: { runningSince: number | null; accumulatedMs: number };
 	round: {
 		number: number;
-		votes: Record<SeatKey, Card>; // 未投票の人は含まない
+		votes: ReadonlyMap<SeatKey, Card>; // 未投票の人は含まない
 		revealedAt: number | null;    // nullなら投票中
 	};
-	seats: Record<SeatKey, {
+	seats: ReadonlyMap<SeatKey, {
 		id: SeatId;
 		name: string;
 		joinedAt: number;

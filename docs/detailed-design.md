@@ -30,18 +30,19 @@ src/
 
 ## 部屋のルール
 
-`rules.ts`は5つの関数を公開します。どれも引数を書き換えず、現在時刻は引数で受け取ります。
+`rules.ts`は次の関数を公開します。どれも引数を書き換えず、現在時刻は引数で受け取ります。何も変わらない時は、受け取った状態をそのまま返します。呼び出し側は、2つを比べるだけで保存が要るかを判断できます。
 
 ```ts
 type Outcome =
 	| { ok: true; state: RoomState }
 	| { ok: false; reason: "room_full" | "invalid_card" };
 
+createRoom(now): RoomState
 join(state, key, { id, name }, now): Outcome
 apply(state, key, command, now): Outcome
 settle(state, online, now): RoomState | null   // nullなら部屋を消す
 nextDeadline(state, now): number | null
-view(state, me): Snapshot
+view(state, me): Snapshot | null   // 席がなければnull
 ```
 
 `RoomState`は[アーキテクチャ](architecture.md#データの形)の定義に従います。
@@ -53,8 +54,8 @@ view(state, me): Snapshot
 | `vote` | 自分の票を置く。公開後も変更できる |
 | `reveal` | 公開する。公開済みなら何もしない |
 | `nextRound` | 番号を1つ進め、票を消し、タイマーを0から動かす |
-| `setDeck` | デッキを変え、`nextRound`と同じ処理をする。同じデッキなら何もしない |
-| `setMetric` | 表示する集計を変える。票は残る |
+| `setDeck` | デッキを変え、`nextRound`と同じ処理をする。同じデッキなら何もしない。今の集計を新しいデッキで使えなければ、Scrumに変える |
+| `setMetric` | 表示する集計を変える。票は残る。デッキで使えない集計なら何もしない |
 | `timer` | `pause`、`resume`、`reset`。すでにその状態なら何もしない |
 | `rename` | 名前を変える |
 | `leave` | 席と票を消す。画面のロゴからホームへ戻る時に送る |
@@ -195,7 +196,7 @@ interface Snapshot {
 
 | 対象 | 値 |
 |---|---|
-| 名前 | 1〜24文字（見た目の文字数） |
+| 名前 | 1〜24文字（見た目の文字数）。見える文字を1つ以上含む |
 | 1部屋の席 | 30 |
 | 1通の大きさ | 1KB |
 | 1接続の送信 | 続けて20通、以後は毎秒5通 |

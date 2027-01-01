@@ -44,7 +44,7 @@
 				ping();
 			} else {
 				roundTripMs = median(samples);
-				// Cloudflare closes idle WebSockets. The room answers pings without waking.
+				// Cloudflare may close idle WebSockets.
 				heartbeat = setInterval(() => socket.send(PING), HEARTBEAT_MS);
 			}
 		});
