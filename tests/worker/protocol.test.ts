@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { parseCommand } from "../src/shared/protocol.ts";
+import { parseCommand } from "../../src/shared/protocol.ts";
 
 const SECRET = "AAAAAAAAAAAAAAAAAAAAAA";
 const named = (name: string) => parseCommand(JSON.stringify({ t: "rename", name }));

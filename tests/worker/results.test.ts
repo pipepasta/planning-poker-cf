@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { Card, DeckId } from "../src/shared/deck.ts";
-import { isConsensus, metricsFor, resultOf } from "../src/shared/results.ts";
+import type { Card, DeckId } from "../../src/shared/deck.ts";
+import { isConsensus, metricsFor, resultOf } from "../../src/shared/results.ts";
 
 const fib = (...cards: Array<Card>) => ({ deck: "fibonacci" as DeckId, cards });
 const shirt = (...cards: Array<Card>) => ({ deck: "tshirt" as DeckId, cards });

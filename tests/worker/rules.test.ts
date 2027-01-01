@@ -1,12 +1,12 @@
 import { parse } from "valibot";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import type { Card, DeckId } from "../src/shared/deck.ts";
-import { ALL_CARDS, DECK_IDS } from "../src/shared/deck.ts";
-import { LIMITS } from "../src/shared/limits.ts";
-import type { RoomCommand } from "../src/shared/protocol.ts";
-import { SeatId } from "../src/shared/protocol.ts";
-import { METRIC_IDS, metricsFor } from "../src/shared/results.ts";
-import type { Outcome, RoomState } from "../src/worker/rules.ts";
+import type { Card, DeckId } from "../../src/shared/deck.ts";
+import { ALL_CARDS, DECK_IDS } from "../../src/shared/deck.ts";
+import { LIMITS } from "../../src/shared/limits.ts";
+import type { RoomCommand } from "../../src/shared/protocol.ts";
+import { SeatId } from "../../src/shared/protocol.ts";
+import { METRIC_IDS, metricsFor } from "../../src/shared/results.ts";
+import type { Outcome, RoomState } from "../../src/worker/rules.ts";
 import {
 	apply,
 	createRoom,
@@ -15,7 +15,7 @@ import {
 	SeatKey,
 	settle,
 	view,
-} from "../src/worker/rules.ts";
+} from "../../src/worker/rules.ts";
 
 const key = (name: string) => parse(SeatKey, `key-${name}`);
 const ann = key("ann");

@@ -1,9 +1,9 @@
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Command, ServerMessage, Snapshot } from "../src/shared/protocol.ts";
-import { CLOSE, PROTOCOL_VERSION } from "../src/shared/protocol.ts";
-import type { RoomState } from "../src/worker/rules.ts";
+import type { Command, ServerMessage, Snapshot } from "../../src/shared/protocol.ts";
+import { CLOSE, PROTOCOL_VERSION } from "../../src/shared/protocol.ts";
+import type { RoomState } from "../../src/worker/rules.ts";
 
 const MINUTE = 60_000;
 let lastAddress = 0;
@@ -437,5 +437,23 @@ describe("refusing", () => {
 		const extra = await Client.open(roomPath("hog"), address);
 		await extra.untilClosed(CLOSE.roomFull);
 		await Client.join("hog", "ann");
+	});
+
+	it("replaces an address's own unused connections before refusing it", async () => {
+		const address = newAddress();
+		await Promise.all(Array.from({ length: 60 }, () => Client.open(roomPath("stale"), address)));
+		passTime(10_000);
+		await Client.join("stale", "ann", address);
+	});
+
+	it("treats one IPv6 network as one address", async () => {
+		await Promise.all(
+			Array.from({ length: 60 }, (_, i) =>
+				Client.open(roomPath("ipv6"), `2001:db8:1:2::${(i + 1).toString(16)}`),
+			),
+		);
+		const extra = await Client.open(roomPath("ipv6"), "2001:db8:1:2:ffff::1");
+		await extra.untilClosed(CLOSE.roomFull);
+		await Client.join("ipv6", "ann", "2001:db8:1:3::1");
 	});
 });
