@@ -8,3 +8,7 @@
 ## Checks
 
 Run `pnpm check` and `pnpm test` before each commit. Run `pnpm test:e2e` when the UI or the connection changes.
+
+## Property tests
+
+`tests/worker/*.property.test.ts` and `address.test.ts` use fast-check 5. `assert` and `sample` are async: without `await`, a failing property passes. A failure prints a seed and path; pass them to `assert` to replay it.

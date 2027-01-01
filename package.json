@@ -33,6 +33,7 @@
 		"@types/node": "^26.6.12",
 		"cf": "^1.4.0",
 		"emoji-picker-element-data": "^1.9.0",
+		"fast-check": "^5.0.1",
 		"svelte-check": "^4.8.2",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^7.1.2",

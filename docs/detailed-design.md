@@ -322,7 +322,7 @@ Workers Logsに、部屋の作成と削除、切断コード、例外を記録�
 | 対象 | 方法 | 確かめること |
 |---|---|---|
 | `rules.ts`、`results.ts` | Vitest | 表に書いたルールと、時間の境界 |
-| `rules.ts` | 種を固定したランダムな操作 | 下の不変条件 |
+| `rules.ts`、`address.ts` | `fast-check`によるプロパティーベーステスト | 下の不変条件と、IPv6の表記の違い |
 | `room.ts` | `@cloudflare/vitest-plugin` | 休止、切断、アラーム、満員、送りすぎ、古い版 |
 | `connection.ts` | 偽のWebSocketと時計 | 再接続、生存確認、停止 |
 | 全体 | Playwright、2つのブラウザ | 入室、投票、公開、次のラウンド、再読み込みでの復帰 |
