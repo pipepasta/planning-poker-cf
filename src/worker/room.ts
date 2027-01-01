@@ -4,6 +4,7 @@ import { nullable, number, object, parse, string } from "valibot";
 import { LIMITS } from "../shared/limits.ts";
 import type { Command, ServerMessage } from "../shared/protocol.ts";
 import { CLOSE, parseCommand, PING, PONG, PROTOCOL_VERSION, SeatId } from "../shared/protocol.ts";
+import { networkOfRequest } from "./address.ts";
 import type { Outcome, RoomState } from "./rules.ts";
 import { apply, createRoom, join, nextDeadline, SeatKey, settle, view } from "./rules.ts";
 
@@ -47,12 +48,12 @@ export class Room extends DurableObject<Cloudflare.Env> {
 
 	override fetch(request: Request): Response {
 		const { 0: client, 1: server } = new WebSocketPair();
+		const address = networkOfRequest(request);
 		const refusal =
 			refuseVersion(new URL(request.url).searchParams.get("v")) ??
-			(this.hasSpace() ? null : CLOSE.roomFull);
+			(this.hasSpace(address) ? null : CLOSE.roomFull);
 		if (refusal === null) {
 			this.ctx.acceptWebSocket(server);
-			const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
 			server.serializeAttachment({ key: null, address, seenAt: Date.now() } satisfies Attachment);
 		} else {
 			// Browsers hide the status of a failed upgrade, so refuse with a close code.
@@ -233,22 +234,27 @@ export class Room extends DurableObject<Cloudflare.Env> {
 		return now - Math.max(pingedAt, seenAt) < LIMITS.silentMs;
 	}
 
-	private hasSpace(): boolean {
+	private hasSpace(address: string): boolean {
 		// Includes sockets whose peer never finishes the close handshake.
 		const held = this.ctx.getWebSockets();
 		if (held.length >= LIMITS.heldSockets) {
 			return false;
 		}
-		const open = held.filter((ws) => ws.readyState === WebSocket.OPEN);
-		if (open.length < LIMITS.sockets) {
+		const isCrowded = (sockets: ReadonlyArray<WebSocket>) =>
+			sockets.filter((ws) => ws.readyState === WebSocket.OPEN).length >= LIMITS.sockets ||
+			sockets.filter((ws) => attachmentOf(ws).address === address).length >=
+				LIMITS.socketsPerAddress;
+		if (!isCrowded(held)) {
 			return true;
 		}
 		const now = Date.now();
-		const unused = open.filter((ws) => !this.isAnswering(ws, now));
+		const unused = new Set(
+			held.filter((ws) => ws.readyState === WebSocket.OPEN && !this.isAnswering(ws, now)),
+		);
 		for (const ws of unused) {
-			ws.close(CLOSE.roomFull);
+			ws.close(CLOSE.idle);
 		}
-		return unused.length > 0;
+		return !isCrowded(held.filter((ws) => !unused.has(ws)));
 	}
 
 	private takeAllowance(ws: WebSocket): boolean {

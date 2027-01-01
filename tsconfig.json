@@ -13,5 +13,11 @@
 		"verbatimModuleSyntax": true,
 		"skipLibCheck": true
 	},
-	"include": ["src/shared", "src/worker", "tests", "cloudflare.config.ts", ".cloudflare/types"]
+	"include": [
+		"src/shared",
+		"src/worker",
+		"tests/worker",
+		"cloudflare.config.ts",
+		".cloudflare/types"
+	]
 }

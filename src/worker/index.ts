@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import type { RoomId } from "../shared/protocol.ts";
 import { parseRoomId } from "../shared/protocol.ts";
+import { networkOfRequest } from "./address.ts";
 
 export { Room } from "./room.ts";
 
@@ -27,9 +28,7 @@ export default {
 		if (request.headers.get("Upgrade") !== "websocket") {
 			return new Response("Expected a WebSocket", { status: 426 });
 		}
-		const { success } = await env.JOIN_LIMIT.limit({
-			key: request.headers.get("CF-Connecting-IP") ?? "unknown",
-		});
+		const { success } = await env.JOIN_LIMIT.limit({ key: networkOfRequest(request) });
 		if (!success) {
 			return new Response("Too many connections", { status: 429 });
 		}

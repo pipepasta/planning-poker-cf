@@ -36,7 +36,13 @@ export const parseRoomId = (raw: string): RoomId | null => {
 const VISIBLE = /[[\p{L}\p{N}\p{P}\p{S}]--\p{Default_Ignorable_Code_Point}]/v;
 const Name = pipe(string(), trim(), maxGraphemes(LIMITS.nameLength), regex(VISIBLE));
 
-const Secret = pipe(string(), regex(/^[\w-]{22}$/));
+/** Returns the trimmed name, or null when it is not allowed. */
+export const parseName = (raw: string): string | null => {
+	const result = safeParse(Name, raw);
+	return result.success ? result.output : null;
+};
+
+export const Secret = pipe(string(), regex(/^[\w-]{22}$/));
 const Round = pipe(number(), integer(), minValue(1));
 // Pickers may add a redundant variation selector.
 const Emoji = pipe(string(), regex(/^\p{RGI_Emoji}\uFE0F?$/v));
@@ -102,6 +108,7 @@ export const CLOSE = {
 	serverOutdated: 4001,
 	badMessage: 4002,
 	roomFull: 4003,
+	idle: 4004,
 	tooMany: 4029,
 } as const;
 
