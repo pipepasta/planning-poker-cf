@@ -8,7 +8,7 @@ This document builds on the [technology choices and architecture](architecture.m
 src/
 ├─ shared/
 │  ├─ deck.ts             the decks
-│  ├─ results.ts          Average, Mode, Scrum, and consensus
+│  ├─ results.ts          Average, Mode, Scrum, extremes, and consensus
 │  ├─ limits.ts           limits on length, people, connections, and time
 │  └─ protocol.ts         message types and validation, protocol version, close codes
 ├─ worker/
@@ -87,6 +87,7 @@ A command whose `round` is not the current one returns the state unchanged. It i
 - **Average:** The mean of the numeric cards, with one decimal place when it is not whole. Not available for the T-shirt deck.
 - **Mode:** The most common card. Ties are all listed.
 - **Scrum:** With one distinct card, that card. With two or three distinct cards that are neighbors in the deck, the second smallest. Otherwise `discuss`.
+- **Extremes:** The lowest and highest cards played, in the order of the deck and without Skip. There are none when all the cards are the same.
 - **Consensus:** At least two votes, all for the same card, and no Skip. People who have not voted do not count.
 
 Without any votes to count, the result is `-`. The page calculates the result. The server only stores which one to show.
@@ -258,6 +259,7 @@ The design has a pale background with white panels, five themes, and a hand of c
 The screen responds to the room's state:
 
 - **Reveal cards** is the highlighted button while voting, and **Next round** after the reveal. They never change places.
+- Once the result is shown, the seats with the lowest and highest cards are marked **Low** and **High**. Those people usually explain their votes first.
 - **Reveal cards** is disabled until someone votes.
 - Spectators are listed by name below the cards, and the vote count leaves them out.
 - A spectator sees a **Start voting** button in place of the hand. A voter can become a spectator in the settings.
@@ -289,7 +291,7 @@ With `prefers-reduced-motion`, nothing flies, turns, or falls. The content only 
 
 - The arrow keys move through the hand. Enter or Space picks a card.
 - The result is announced through `aria-live="polite"`.
-- Each seat has one description: the name, whether they have voted, their card after the reveal, and whether they are away.
+- Each seat has one description: the name, whether they have voted, their card after the reveal, whether it is the lowest or highest, and whether they are away.
 
 ## Stored in the browser
 

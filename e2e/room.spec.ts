@@ -74,6 +74,27 @@ test("people join as voters, and can switch to spectating and back", async ({ br
 	await expect(person(ann, "Cat")).toContainText("Cat, 5");
 });
 
+test("the lowest and highest votes are marked while they differ", async ({ browser }) => {
+	const room = newRoom();
+	const ann = await join(browser, room, "Ann");
+	const bob = await join(browser, room, "Bob");
+	const cat = await join(browser, room, "Cat");
+	await card(ann, "13").click();
+	await card(bob, "5").click();
+	await expect(person(cat, "Bob")).toContainText("Bob, voted");
+	await expect(people(cat).filter({ hasText: /lowest|highest/ })).toHaveCount(0);
+	await card(cat, "8").click();
+	await expect(person(cat, "Ann")).toContainText("Ann, 13, highest");
+	await expect(person(cat, "Bob")).toContainText("Bob, 5, lowest");
+	await expect(people(cat).filter({ hasText: /lowest|highest/ })).toHaveCount(2);
+
+	await card(ann, "8").click();
+	await expect(person(cat, "Ann")).toContainText("Ann, 8, highest");
+	await card(bob, "8").click();
+	await expect(result(cat)).toContainText("Consensus!");
+	await expect(people(cat).filter({ hasText: /lowest|highest/ })).toHaveCount(0);
+});
+
 const flipDelays = (page: Page) =>
 	page.evaluate(() =>
 		document

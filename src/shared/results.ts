@@ -53,5 +53,23 @@ export const resultOf = (metric: MetricId, deck: DeckId, votes: ReadonlyArray<Ca
 	return CALCULATE[metric](played);
 };
 
+export type Extreme = "lowest" | "highest";
+
+/** Empty unless the votes differ. */
+export const extremesOf = (
+	deck: DeckId,
+	votes: ReadonlyArray<Card>,
+): ReadonlyMap<Card, Extreme> => {
+	const played = tally(deck, votes);
+	const lowest = played.at(0);
+	const highest = played.at(-1);
+	return !lowest || !highest || lowest === highest
+		? new Map()
+		: new Map([
+				[lowest.card, "lowest"],
+				[highest.card, "highest"],
+			]);
+};
+
 export const isConsensus = (votes: ReadonlyArray<Card>): boolean =>
 	votes.length >= 2 && votes[0] !== SKIP && votes.every((vote) => vote === votes[0]);

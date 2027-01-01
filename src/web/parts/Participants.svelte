@@ -5,6 +5,7 @@
 	import { prefersReducedMotion } from "svelte/motion";
 	import { scale } from "svelte/transition";
 	import type { Snapshot } from "../../shared/protocol.ts";
+	import { extremesOf } from "../../shared/results.ts";
 	import { invite } from "../invite.ts";
 	import type { Reveal } from "../reveal.svelte.ts";
 	import { flipDelay } from "../reveal.svelte.ts";
@@ -24,6 +25,12 @@
 	const voters = $derived(room.seats.filter(({ spectating }) => !spectating));
 	const spectators = $derived(room.seats.filter(({ spectating }) => spectating));
 	const voted = $derived(voters.filter((seat) => seat.voted).length);
+	const extremes = $derived(
+		extremesOf(
+			room.deck,
+			voters.flatMap(({ card }) => card ?? []),
+		),
+	);
 	const nameOf = (reaction: Reaction) =>
 		room.seats.find(({ id }) => id === reaction.from)?.name ?? "";
 	// Spreads reactions by their random ID, so repeats do not pile up on one spot.
@@ -47,6 +54,7 @@
 					{seat}
 					isMe={seat.id === room.me}
 					revealed={room.round.revealed}
+					extreme={stage === "shown" && seat.card ? extremes.get(seat.card) : undefined}
 					flipDelayMs={stage === "flipping" ? flipDelay(i, voters.length) : 0}
 					hopDelayMs={celebrating ? i * 60 : null}
 					reactionId={reactions.findLast(({ from }) => from === seat.id)?.id}

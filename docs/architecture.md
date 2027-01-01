@@ -10,7 +10,7 @@ For exact behavior, see the [detailed design](detailed-design.md).
 | Voting | Pick from a Fibonacci or T-shirt deck, or skip. Nobody sees another person's card before the reveal |
 | Spectating | Watch without voting. Switch between voter and spectator at any time |
 | Reveal | Happens by itself once every voter has voted. Anyone can also reveal by hand |
-| Result | Shows one of Average, Mode, or Scrum, chosen for the room. Celebrates consensus |
+| Result | Shows one of Average, Mode, or Scrum, chosen for the room. Marks the lowest and highest votes when they differ. Celebrates consensus |
 | Flow | Start the next round. Pause, resume, and reset the timer |
 | Reactions | Send an emoji to everyone |
 | Personal settings | Change your name and one of five themes |
