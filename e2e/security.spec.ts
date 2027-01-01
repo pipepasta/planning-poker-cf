@@ -39,6 +39,10 @@ test("pages cannot be framed, and room links stay out of search and referrers", 
 	expect(headers["referrer-policy"]).toBe("same-origin");
 	expect(headers["x-content-type-options"]).toBe("nosniff");
 	expect(headers["x-robots-tag"]).toBe("noindex");
+});
+
+test("search engines may list the home page", async ({ request, baseURL }) => {
+	test.skip(baseURL?.includes("-planning-poker-cf.") === true, "Cloudflare hides every preview");
 	expect((await request.get("/")).headers()["x-robots-tag"]).toBeUndefined();
 });
 
