@@ -271,6 +271,15 @@ describe("staying connected", () => {
 		await vi.waitFor(() => expect(a.texts).toContain("pong"));
 	});
 
+	it("handles what someone sent right before closing", async () => {
+		const a = await Client.join("last", "ann");
+		const b = await Client.join("last", "bob");
+		b.send({ t: "vote", round: 1, card: "5" });
+		b.ws.close(1000);
+		await a.until(() => a.seat("bob")?.away === true);
+		expect(a.seat("bob")?.voted).toBe(true);
+	});
+
 	it("closes the connections of someone who leaves", async () => {
 		const a = await Client.join("leave", "ann");
 		const b = await Client.join("leave", "bob");
@@ -360,7 +369,7 @@ describe("refusing", () => {
 		let created = 0;
 		let refused: number | undefined;
 		// The limiter may reset once if the minute changes mid-test.
-		while (refused === undefined && created <= 20) {
+		while (refused === undefined && created <= 60) {
 			const client = await Client.open(roomPath(`new-${created}`), address);
 			client.hello("ann");
 			await vi.waitFor(() =>
@@ -370,7 +379,7 @@ describe("refusing", () => {
 			created += refused === undefined ? 1 : 0;
 		}
 		expect(refused).toBe(CLOSE.tooMany);
-		expect(created).toBeGreaterThanOrEqual(10);
+		expect(created).toBeGreaterThanOrEqual(30);
 		await Client.join("popular", "ann", address);
 	});
 

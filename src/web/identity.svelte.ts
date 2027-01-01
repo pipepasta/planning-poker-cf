@@ -16,8 +16,8 @@ const createSecret = (): string =>
 
 export class Identity {
 	readonly secret: string;
-	#name: string | null;
-	#theme: Theme;
+	#name: string | null = $state(null);
+	#theme: Theme = $state("pink");
 	readonly #storage: () => KeyValue | null;
 
 	/** Takes a function because browsers that block storage throw when it is first touched. */

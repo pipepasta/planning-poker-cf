@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { Identity } from "../../src/web/identity.ts";
+import { Identity } from "../../src/web/identity.svelte.ts";
 
 const memoryStorage = (initial: Record<string, string> = {}) => {
 	const values = new Map(Object.entries(initial));

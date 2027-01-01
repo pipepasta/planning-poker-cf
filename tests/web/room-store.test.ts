@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { Identity } from "../../src/web/identity.ts";
+import { Identity } from "../../src/web/identity.svelte.ts";
 import { RoomStore } from "../../src/web/room.svelte.ts";
 import { FakeSocket, ME, snapshot } from "./fake-socket.ts";
 

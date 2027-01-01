@@ -1,1 +1,110 @@
 @import "tailwindcss";
+
+@theme inline {
+	--font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-ring: var(--ring);
+}
+
+/* A theme is two hues. Every colour below is derived from them. */
+:root {
+	--hue: 330;
+	--hue-soft: 340;
+}
+/* Dialogs opened from the header must not inherit its light-on-dark colours. */
+:root,
+dialog {
+	--background: hsl(var(--hue) 70% 97%);
+	--foreground: hsl(240 10% 4%);
+	--card: white;
+	--primary: hsl(var(--hue) 100% 90%);
+	--primary-foreground: hsl(var(--hue) 80% 10%);
+	--muted: hsl(var(--hue-soft) 40% 85%);
+	--muted-foreground: hsl(var(--hue-soft) 15% 38%);
+	--accent: hsl(var(--hue-soft) 50% 90%);
+	--accent-foreground: hsl(var(--hue-soft) 50% 20%);
+	--destructive: hsl(0 72% 45%);
+	--border: hsl(0 0% 90%);
+	--ring: hsl(var(--hue) 60% 45%);
+}
+[data-theme="blue"] {
+	--hue: 210;
+	--hue-soft: 220;
+}
+[data-theme="green"] {
+	--hue: 120;
+	--hue-soft: 130;
+}
+[data-theme="purple"] {
+	--hue: 270;
+	--hue-soft: 280;
+}
+[data-theme="orange"] {
+	--hue: 30;
+	--hue-soft: 40;
+}
+
+@layer base {
+	*,
+	::before,
+	::after {
+		border-color: var(--border);
+	}
+	body {
+		background: var(--background);
+		color: var(--foreground);
+		-webkit-font-smoothing: antialiased;
+	}
+	button:not(:disabled),
+	label:has(input:enabled) {
+		cursor: pointer;
+	}
+	:focus-visible,
+	label:has(input:focus-visible) {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+}
+
+@layer components {
+	.header {
+		--foreground: hsl(var(--hue) 15% 97%);
+		--muted-foreground: hsl(var(--hue) 15% 78%);
+		--accent: hsl(var(--hue) 20% 32%);
+		--accent-foreground: white;
+		--ring: hsl(var(--hue) 60% 80%);
+		background: hsl(var(--hue) 25% 20%);
+		color: var(--foreground);
+	}
+	.panel {
+		@apply rounded-xl border bg-card text-foreground shadow-md;
+	}
+	.btn {
+		@apply inline-flex h-12 items-center justify-center gap-2 rounded-lg px-6 font-semibold transition select-none disabled:pointer-events-none disabled:opacity-50;
+	}
+	.btn-primary {
+		@apply bg-primary text-primary-foreground shadow-sm hover:brightness-95 active:brightness-90;
+	}
+	.btn-quiet {
+		@apply border bg-card hover:bg-accent hover:text-accent-foreground;
+	}
+	.btn-icon {
+		@apply inline-flex size-9 items-center justify-center rounded-lg transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40 sm:size-10;
+	}
+	.input {
+		@apply h-12 w-full min-w-0 rounded-lg border bg-card px-4 text-foreground placeholder:text-muted-foreground aria-invalid:border-destructive;
+	}
+	.caption {
+		@apply text-[11px] font-bold tracking-wide text-muted-foreground uppercase;
+	}
+}

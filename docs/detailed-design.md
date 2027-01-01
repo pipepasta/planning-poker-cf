@@ -18,7 +18,7 @@ src/
 └─ web/
    ├─ main.ts
    ├─ App.svelte     `/`と`/rooms/:id`の切り替え
-   ├─ identity.ts    秘密の値、名前、テーマの保存
+   ├─ identity.svelte.ts    秘密の値、名前、テーマの保存
    ├─ connection.ts  WebSocketの接続と再接続。Svelteに依存しない
    ├─ room.svelte.ts 画面が読む部屋の状態
    ├─ reveal.svelte.ts 公開の演出の進行
@@ -210,7 +210,7 @@ interface Snapshot {
 | 1通の長さ | 1,024文字 |
 | 1接続の送信 | 続けて20通、以後は毎秒5通 |
 | 接続（IPごと、Worker） | 60秒に120回 |
-| 部屋の作成（IPごと） | 60秒に10回 |
+| 部屋の作成（IPごと） | 60秒に30回 |
 | `/api/*`（IPごと、WAF） | 10秒に100回 |
 
 接続の上限は、同じオフィスの30人が再接続を数回くり返しても届かない値です。送信数はメモリで数えます。IPv6は、先頭の64ビットが同じなら1つのIPとして扱います。
@@ -312,7 +312,7 @@ base-uri 'none'; frame-ancestors 'none'; form-action 'self'
 
 `style-src`の`'unsafe-inline'`は、`emoji-picker-element`が内部で`<style>`を作るために必要です。スクリプトには許可しません。
 
-絵文字の一覧は`emoji-picker-element-data`の英語版のファイルだけを、ビルド時に静的アセットへコピーします。絵文字の選択画面は、開いた時に読み込みます。
+絵文字の一覧は`emoji-picker-element-data`の英語版のファイルだけを、静的アセットに含めます。絵文字の選択画面は、開いた時に読み込みます。
 
 ## ログ
 
