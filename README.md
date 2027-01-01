@@ -6,7 +6,6 @@ There is no sign-in. Share a link, and everyone in the room can vote, reveal, se
 
 - [Technology choices and architecture](docs/architecture.md)
 - [Detailed design](docs/detailed-design.md)
-- [Operations](docs/operations.md)
 
 ## Development
 
