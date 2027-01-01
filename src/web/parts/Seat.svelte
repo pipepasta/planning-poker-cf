@@ -1,5 +1,8 @@
 <script lang="ts">
 	import Check from "@lucide/svelte/icons/check";
+	import { prefersReducedMotion } from "svelte/motion";
+	import { scale } from "svelte/transition";
+	import type { Card } from "../../shared/deck.ts";
 	import type { SeatView } from "../../shared/protocol.ts";
 	import { cardLabel, cardName } from "../labels.ts";
 
@@ -7,8 +10,12 @@
 		seat: SeatView;
 		isMe: boolean;
 		revealed: boolean;
+		flipDelayMs: number;
+		hopDelayMs: number | null;
+		/** Changes each time this person reacts. */
+		reactionId: string | undefined;
 	}
-	let { seat, isMe, revealed }: Props = $props();
+	let { seat, isMe, revealed, flipDelayMs, hopDelayMs, reactionId }: Props = $props();
 
 	const shown = $derived(revealed ? seat.card : undefined);
 	const description = $derived(
@@ -18,9 +25,32 @@
 			...(seat.away ? ["away"] : []),
 		].join(", "),
 	);
+
+	let element: HTMLDivElement;
+	let face: Card | undefined = $state();
+
+	// Keeps the last card on the face while it turns back over.
+	$effect.pre(() => {
+		if (shown) {
+			face = shown;
+		}
+	});
+	$effect(() => {
+		if (reactionId !== undefined && !prefersReducedMotion.current) {
+			element.animate({ rotate: ["0deg", "-8deg", "7deg", "-4deg", "0deg"] }, 450);
+		}
+	});
+	$effect(() => {
+		if (hopDelayMs !== null && !prefersReducedMotion.current) {
+			element.animate(
+				{ translate: ["0 0", "0 -14px", "0 0", "0 -5px", "0 0"] },
+				{ duration: 600, delay: hopDelayMs, easing: "ease-out" },
+			);
+		}
+	});
 </script>
 
-<li
+<div
 	class={[
 		"flex w-20 flex-col items-center gap-1.5 transition-opacity",
 		seat.away && "opacity-40 delay-[5s]",
@@ -28,7 +58,9 @@
 >
 	<span class="sr-only">{description}</span>
 	<div
+		bind:this={element}
 		aria-hidden="true"
+		data-my-card={isMe ? "" : undefined}
 		class={[
 			"h-24 w-16 rounded-lg perspective-midrange",
 			isMe && "ring-2 ring-ring/60 ring-offset-2",
@@ -39,25 +71,25 @@
 				"relative size-full transition-transform duration-500 transform-3d motion-reduce:transition-none",
 				shown && "rotate-y-180",
 			]}
+			style:transition-delay="{flipDelayMs}ms"
 		>
 			<div
-				class={[
-					"absolute inset-0 flex items-center justify-center rounded-lg border backface-hidden",
-					seat.voted
-						? "border-transparent bg-primary text-primary-foreground shadow-sm"
-						: "border-dashed border-muted-foreground/40 bg-muted/20 text-muted-foreground",
-				]}
+				class="absolute inset-0 flex items-center justify-center rounded-lg border border-dashed border-muted-foreground/40 bg-muted/20 text-muted-foreground backface-hidden"
 			>
+				{revealed ? "–" : "···"}
 				{#if seat.voted}
-					<Check size={20} strokeWidth={3} />
-				{:else}
-					{revealed ? "–" : "···"}
+					<div
+						class="absolute -inset-px flex items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm"
+						transition:scale={{ start: 0.7, duration: prefersReducedMotion.current ? 0 : 200 }}
+					>
+						<Check size={20} strokeWidth={3} />
+					</div>
 				{/if}
 			</div>
 			<div
 				class="absolute inset-0 flex rotate-y-180 items-center justify-center rounded-lg border bg-card text-2xl font-semibold shadow-sm backface-hidden"
 			>
-				{shown ? cardLabel(shown) : ""}
+				{face ? cardLabel(face) : ""}
 			</div>
 		</div>
 	</div>
@@ -68,4 +100,4 @@
 	>
 		{seat.name}
 	</span>
-</li>
+</div>

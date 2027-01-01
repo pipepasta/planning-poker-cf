@@ -46,6 +46,56 @@ test("two people vote, see the result and start the next round", async ({ browse
 	await expect(card(ann, "5")).toHaveAttribute("aria-pressed", "false");
 });
 
+const flipDelays = (page: Page) =>
+	page.evaluate(() =>
+		document
+			.getAnimations()
+			.filter(({ effect }) => effect?.getTiming().duration === 500)
+			.map(({ effect }) => effect?.getTiming().delay),
+	);
+
+test("cards turn one after another, but at once for people who join later", async ({ browser }) => {
+	const room = newRoom();
+	const ann = await join(browser, room, "Ann");
+	const bob = await join(browser, room, "Bob");
+	await card(ann, "5").click();
+	await card(bob, "8").click();
+	await expect.poll(() => flipDelays(ann), { intervals: [20] }).toEqual([0, 70]);
+	await expect(result(ann)).toContainText("8");
+	const late = await join(browser, room, "Cat");
+	expect(await flipDelays(late)).toEqual([]);
+});
+
+test("consensus is celebrated, but not for people who join later", async ({ browser }) => {
+	const room = newRoom();
+	const ann = await join(browser, room, "Ann");
+	const bob = await join(browser, room, "Bob");
+	await card(ann, "5").click();
+	await card(bob, "5").click();
+	await expect(result(ann)).toContainText("Consensus!");
+	await expect(ann.locator("canvas")).toBeAttached();
+	const late = await join(browser, room, "Cat");
+	await expect(result(late)).toContainText("Consensus!");
+	await late.waitForTimeout(500);
+	await expect(late.locator("canvas")).not.toBeAttached();
+});
+
+test("nothing flies or falls for people who prefer less motion", async ({ browser }) => {
+	const room = newRoom();
+	const ann = await join(browser, room, "Ann");
+	const bob = await join(browser, room, "Bob");
+	await ann.emulateMedia({ reducedMotion: "reduce" });
+	await card(ann, "5").click();
+	await card(bob, "5").click();
+	await expect(result(ann)).toContainText("Consensus!");
+	await expect(bob.locator("canvas")).toBeAttached();
+	await expect(ann.locator("canvas")).not.toBeAttached();
+	const moving = await ann.evaluate(
+		() => document.getAnimations().filter(({ playState }) => playState === "running").length,
+	);
+	expect(moving).toBe(0);
+});
+
 test("one person can reveal before everyone has voted", async ({ browser }) => {
 	const room = newRoom();
 	const ann = await join(browser, room, "Ann");
