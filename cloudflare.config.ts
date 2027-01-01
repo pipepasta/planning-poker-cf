@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => ({
 			}),
 		},
 		domains: ["poker.pipepasta.com"],
-		workersDev: true,
+		workersDev: false,
 		previewUrls: true,
 		observability: { enabled: true },
 	},
