@@ -6,7 +6,11 @@ export default defineConfig({
 		name: "planning-poker-cf",
 		compatibilityDate: "2026-12-17",
 		entrypoint,
-		assets: { notFoundHandling: "single-page-application" },
+		assets: {
+			notFoundHandling: "single-page-application",
+			// Without this, room links answer 404 to link previews and other non-browsers.
+			runWorkerFirst: ["/api/*"],
+		},
 		exports: { Room: exports.durableObject({ storage: "sqlite" }) },
 		env: {
 			JOIN_LIMIT: bindings.rateLimit({

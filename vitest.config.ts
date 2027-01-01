@@ -3,4 +3,5 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
 	plugins: [cloudflareTest({ config: true })],
+	test: { include: ["tests/**/*.test.ts"] },
 });
