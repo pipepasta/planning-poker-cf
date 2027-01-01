@@ -13,7 +13,7 @@
 
 ## 手順
 
-1. WAFのレート制限を作る。無料プランで作れる規則は1つ。
+1. WAFのレート制限を作る（2027-01-01に作成済み）。無料プランで作れる規則は1つ。
 
 	| 項目 | 値 |
 	|---|---|
@@ -31,14 +31,15 @@
 	```
 
 3. `poker.pipepasta.com`のCNAMEを削除する。今の値は`474a5dfcf17fc1bf.vercel-dns-017.com`（プロキシなし、TTLは自動）。
-4. 手順2のPRをマージする。デプロイが独自ドメインとDNSを登録する。
+4. 手順2のブランチから、すぐに`pnpm cf deploy`を実行する。独自ドメインとDNSが登録される。自動ビルドを待つより、停止が短く済む。
 5. 新しいURLで確かめる。
 
 	```sh
 	E2E_BASE_URL=https://poker.pipepasta.com pnpm test:e2e
 	```
 
-6. 問題がなければ、`workersDev`と`previewUrls`の扱いを決める。WAFは`workers.dev`には効かないので、本番用の`workers.dev`は無効にする。
+6. 手順2のPRをマージする。
+7. 問題がなければ、`workersDev`と`previewUrls`の扱いを決める。WAFは`workers.dev`には効かないので、本番用の`workers.dev`は無効にする。
 
 ## 元に戻す
 

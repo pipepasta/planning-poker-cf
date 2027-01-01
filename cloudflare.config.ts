@@ -23,6 +23,7 @@ export default defineConfig(({ mode }) => ({
 				simple: { limit: 120, period: 60 },
 			}),
 		},
+		domains: ["poker.pipepasta.com"],
 		workersDev: true,
 		previewUrls: true,
 		observability: { enabled: true },
