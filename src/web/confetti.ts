@@ -15,9 +15,16 @@ export const celebrate = async (theme: Theme): Promise<void> => {
 		return;
 	}
 	const { default: confetti } = await import("canvas-confetti");
-	const burst = { colors: [...COLORS[theme], MACARONI], ticks: 120, zIndex: 50 };
+	const canvas = document.createElement("canvas");
+	canvas.ariaHidden = "true";
+	canvas.className = "pointer-events-none fixed inset-0 z-50 size-full";
+	document.body.append(canvas);
+	// Its default worker is loaded from a blob, which the content security policy blocks.
+	const fire = confetti.create(canvas, { resize: true, useWorker: false });
+	const burst = { colors: [...COLORS[theme], MACARONI], ticks: 120, particleCount: 70, spread: 70 };
 	await Promise.all([
-		confetti({ ...burst, particleCount: 70, spread: 70, angle: 60, origin: { x: 0, y: 0.6 } }),
-		confetti({ ...burst, particleCount: 70, spread: 70, angle: 120, origin: { x: 1, y: 0.6 } }),
+		fire({ ...burst, angle: 60, origin: { x: 0, y: 0.6 } }),
+		fire({ ...burst, angle: 120, origin: { x: 1, y: 0.6 } }),
 	]);
+	canvas.remove();
 };
