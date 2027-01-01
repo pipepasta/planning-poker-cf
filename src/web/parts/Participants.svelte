@@ -1,11 +1,24 @@
 <script lang="ts">
 	import UserPlus from "@lucide/svelte/icons/user-plus";
+	import { flip } from "svelte/animate";
+	import { prefersReducedMotion } from "svelte/motion";
+	import { scale } from "svelte/transition";
 	import type { Snapshot } from "../../shared/protocol.ts";
 	import { invite } from "../invite.ts";
+	import type { Reveal } from "../reveal.svelte.ts";
+	import { flipDelay } from "../reveal.svelte.ts";
 	import type { Reaction } from "../room.svelte.ts";
 	import Seat from "./Seat.svelte";
 
-	let { room, reactions }: { room: Snapshot; reactions: ReadonlyArray<Reaction> } = $props();
+	interface Props {
+		room: Snapshot;
+		reactions: ReadonlyArray<Reaction>;
+		stage: Reveal["stage"];
+		celebrating: boolean;
+	}
+	let { room, reactions, stage, celebrating }: Props = $props();
+
+	const duration = $derived(prefersReducedMotion.current ? 0 : 250);
 
 	const voted = $derived(room.seats.filter((seat) => seat.voted).length);
 	const nameOf = (reaction: Reaction) =>
@@ -25,8 +38,17 @@
 		aria-label="Participants"
 		class="flex flex-1 flex-wrap content-center justify-center gap-x-4 gap-y-5"
 	>
-		{#each room.seats as seat (seat.id)}
-			<Seat {seat} isMe={seat.id === room.me} revealed={room.round.revealed} />
+		{#each room.seats as seat, i (seat.id)}
+			<li animate:flip={{ duration }} transition:scale={{ start: 0.8, duration }}>
+				<Seat
+					{seat}
+					isMe={seat.id === room.me}
+					revealed={room.round.revealed}
+					flipDelayMs={stage === "flipping" ? flipDelay(i, room.seats.length) : 0}
+					hopDelayMs={celebrating ? i * 60 : null}
+					reactionId={reactions.findLast(({ from }) => from === seat.id)?.id}
+				/>
+			</li>
 		{/each}
 	</ul>
 	{#if room.seats.length === 1}

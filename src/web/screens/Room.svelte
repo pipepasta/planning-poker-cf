@@ -2,9 +2,12 @@
 	import Check from "@lucide/svelte/icons/check";
 	import Copy from "@lucide/svelte/icons/copy";
 	import { onMount, untrack } from "svelte";
+	import { prefersReducedMotion } from "svelte/motion";
 	import { DECKS } from "../../shared/deck.ts";
 	import type { RoomId } from "../../shared/protocol.ts";
 	import type { Identity } from "../identity.svelte.ts";
+	import { celebrate } from "../confetti.ts";
+	import { flyToSeat } from "../fly.ts";
 	import { copyLink } from "../invite.ts";
 	import { METRIC_LABELS } from "../labels.ts";
 	import Hand from "../parts/Hand.svelte";
@@ -15,6 +18,7 @@
 	import Settings from "../parts/Settings.svelte";
 	import ThemePicker from "../parts/ThemePicker.svelte";
 	import Timer from "../parts/Timer.svelte";
+	import { Reveal } from "../reveal.svelte.ts";
 	import { RoomStore, roomSocket } from "../room.svelte.ts";
 	import { toasts } from "../toasts.svelte.ts";
 	import Notice from "./Notice.svelte";
@@ -33,6 +37,31 @@
 	const revealed = $derived(room?.round.revealed === true);
 	const hasVotes = $derived(room?.seats.some(({ voted }) => voted) === true);
 	let copied = $state(false);
+	let celebrating = $state(false);
+
+	const reveal = new Reveal({
+		reducedMotion: () => prefersReducedMotion.current,
+		onCelebrate: () => {
+			celebrating = true;
+			void celebrate(identity.theme);
+		},
+	});
+	$effect(() => {
+		if (disabled) {
+			reveal.interrupt();
+		}
+	});
+	// Runs before the cards render, so they start turning with the right delays.
+	$effect.pre(() => {
+		if (room) {
+			untrack(() => reveal.update(room));
+		}
+	});
+	$effect(() => {
+		if (!revealed) {
+			celebrating = false;
+		}
+	});
 
 	onMount(() => {
 		store.start();
@@ -129,8 +158,8 @@
 	<main class="mx-auto flex max-w-5xl flex-col items-center gap-4 px-3 py-4 sm:gap-5">
 		<h1 class="sr-only">Table {roomId}</h1>
 		{#if room}
-			<Results {room} />
-			<Participants {room} reactions={store.reactions} />
+			<Results {room} shown={reveal.stage === "shown"} />
+			<Participants {room} reactions={store.reactions} stage={reveal.stage} {celebrating} />
 			<div class="flex flex-wrap justify-center gap-3 sm:gap-4">
 				<button
 					class={["btn w-40", revealed ? "btn-quiet" : "btn-primary"]}
@@ -147,12 +176,17 @@
 					Next round
 				</button>
 			</div>
-			<Hand
-				deck={room.deck}
-				selected={store.myCard}
-				{disabled}
-				onselect={(card) => store.vote(card)}
-			/>
+			{#key room.deck}
+				<Hand
+					deck={room.deck}
+					selected={store.myCard}
+					{disabled}
+					onselect={(card, element) => {
+						flyToSeat(element);
+						store.vote(card);
+					}}
+				/>
+			{/key}
 			<ReactionBar {disabled} onreact={(emoji) => store.react(emoji)} />
 		{:else}
 			<p class="py-24 text-muted-foreground">Joining the table…</p>

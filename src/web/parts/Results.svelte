@@ -1,9 +1,17 @@
 <script lang="ts">
+	import { backOut } from "svelte/easing";
+	import { prefersReducedMotion } from "svelte/motion";
+	import { scale } from "svelte/transition";
 	import type { Snapshot } from "../../shared/protocol.ts";
 	import { isConsensus, resultOf } from "../../shared/results.ts";
 	import { METRIC_LABELS } from "../labels.ts";
 
-	let { room }: { room: Snapshot } = $props();
+	let { room, shown }: { room: Snapshot; shown: boolean } = $props();
+	const pop = $derived({
+		start: 0.5,
+		duration: prefersReducedMotion.current ? 0 : 250,
+		easing: backOut,
+	});
 	const votes = $derived(room.seats.flatMap(({ card }) => card ?? []));
 </script>
 
@@ -15,15 +23,18 @@
 	<div class="flex flex-col items-center gap-0.5">
 		<span class="caption">{METRIC_LABELS[room.metric]}</span>
 		<span aria-live="polite" class="flex h-9 items-center text-3xl font-semibold">
-			{#if room.round.revealed}
-				{resultOf(room.metric, room.deck, votes)}
+			{#if shown}
+				<span in:scale={pop}>{resultOf(room.metric, room.deck, votes)}</span>
 			{:else}
 				<span class="text-muted-foreground" aria-label="Voting">···</span>
 			{/if}
 		</span>
 	</div>
-	{#if room.round.revealed && isConsensus(votes)}
-		<span class="rounded-full bg-primary px-3 py-0.5 text-sm font-semibold text-primary-foreground">
+	{#if shown && isConsensus(votes)}
+		<span
+			in:scale={pop}
+			class="rounded-full bg-primary px-3 py-0.5 text-sm font-semibold text-primary-foreground"
+		>
 			Consensus!
 		</span>
 	{/if}

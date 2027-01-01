@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { prefersReducedMotion } from "svelte/motion";
+	import { fly } from "svelte/transition";
 	import { Identity } from "./identity.svelte.ts";
 	import { getRouter } from "./route.svelte.ts";
 	import Home from "./screens/Home.svelte";
@@ -34,6 +36,7 @@
 >
 	{#each toasts.list as toast (toast.id)}
 		<button
+			transition:fly={{ y: 16, duration: prefersReducedMotion.current ? 0 : 200 }}
 			class="pointer-events-auto rounded-lg border bg-card px-4 py-2 text-sm font-semibold shadow-lg"
 			onclick={() => toasts.dismiss(toast.id)}
 		>

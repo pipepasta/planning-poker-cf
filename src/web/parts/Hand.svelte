@@ -7,7 +7,7 @@
 		deck: DeckId;
 		selected: Card | undefined;
 		disabled: boolean;
-		onselect: (card: Card) => void;
+		onselect: (card: Card, element: HTMLElement) => void;
 	}
 	let { deck, selected, disabled, onselect }: Props = $props();
 
@@ -41,7 +41,8 @@
 				aria-pressed={card === selected}
 				tabindex={i === tabStop ? 0 : -1}
 				{disabled}
-				onclick={() => onselect(card)}
+				onclick={({ currentTarget }) => onselect(card, currentTarget)}
+				data-label={cardLabel(card)}
 				onkeydown={(event) => moveFocus(event, i)}
 			>
 				<span class="absolute top-1 left-1.5 text-xs font-semibold">{cardLabel(card)}</span>
@@ -87,6 +88,15 @@
 		transform-origin: bottom;
 		transform: translateY(calc(var(--sink) - var(--lift))) rotate(var(--lean));
 		transition: transform 150ms;
+		animation: deal 400ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+		animation-delay: calc(var(--index) * 15ms);
+	}
+	@keyframes deal {
+		from {
+			left: calc((100% - var(--card-w)) / 2);
+			opacity: 0;
+			transform: translateY(2rem);
+		}
 	}
 	.card:disabled {
 		opacity: 0.6;
@@ -104,6 +114,7 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.card {
+			animation: none;
 			transition: none;
 		}
 	}
