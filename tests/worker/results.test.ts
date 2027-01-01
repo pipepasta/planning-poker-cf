@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Card, DeckId } from "../../src/shared/deck.ts";
-import { isConsensus, metricsFor, resultOf } from "../../src/shared/results.ts";
+import { extremesOf, isConsensus, metricsFor, resultOf } from "../../src/shared/results.ts";
 
 const fib = (...cards: Array<Card>) => ({ deck: "fibonacci" as DeckId, cards });
 const shirt = (...cards: Array<Card>) => ({ deck: "tshirt" as DeckId, cards });
@@ -43,6 +43,20 @@ describe("scrum", () => {
 		[fib(), "-"],
 	])("%j is %s", ({ deck, cards }, expected) => {
 		expect(resultOf("scrum", deck, cards)).toBe(expected);
+	});
+});
+
+describe("extremes", () => {
+	it.each([
+		[fib("8", "3", "5"), { 3: "lowest", 8: "highest" }],
+		[fib("13", "2", "2"), { 2: "lowest", 13: "highest" }],
+		[fib("100", "skip", "0.5"), { 0.5: "lowest", 100: "highest" }],
+		[shirt("XL", "S", "M"), { S: "lowest", XL: "highest" }],
+		[fib("5", "5", "skip"), {}],
+		[fib("skip"), {}],
+		[fib(), {}],
+	])("%j are %j", ({ deck, cards }, expected) => {
+		expect(Object.fromEntries(extremesOf(deck, cards))).toEqual(expected);
 	});
 });
 

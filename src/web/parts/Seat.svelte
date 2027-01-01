@@ -4,24 +4,27 @@
 	import { scale } from "svelte/transition";
 	import type { Card } from "../../shared/deck.ts";
 	import type { SeatView } from "../../shared/protocol.ts";
+	import type { Extreme } from "../../shared/results.ts";
 	import { cardLabel, cardName } from "../labels.ts";
 
 	interface Props {
 		seat: SeatView;
 		isMe: boolean;
 		revealed: boolean;
+		extreme: Extreme | undefined;
 		flipDelayMs: number;
 		hopDelayMs: number | null;
 		/** Changes each time this person reacts. */
 		reactionId: string | undefined;
 	}
-	let { seat, isMe, revealed, flipDelayMs, hopDelayMs, reactionId }: Props = $props();
+	let { seat, isMe, revealed, extreme, flipDelayMs, hopDelayMs, reactionId }: Props = $props();
 
 	const shown = $derived(revealed ? seat.card : undefined);
 	const description = $derived(
 		[
 			isMe ? `${seat.name} (you)` : seat.name,
 			shown ? cardName(shown) : seat.voted ? "voted" : revealed ? "no vote" : "choosing",
+			...(extreme ? [extreme] : []),
 			...(seat.away ? ["away"] : []),
 		].join(", "),
 	);
@@ -62,7 +65,7 @@
 		aria-hidden="true"
 		data-my-card={isMe ? "" : undefined}
 		class={[
-			"h-24 w-16 rounded-lg perspective-midrange",
+			"relative h-24 w-16 rounded-lg perspective-midrange",
 			isMe && "ring-2 ring-ring/60 ring-offset-2",
 		]}
 	>
@@ -92,6 +95,14 @@
 				{face ? cardLabel(face) : ""}
 			</div>
 		</div>
+		{#if extreme}
+			<span
+				class="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-sm"
+				in:scale={{ start: 0.5, duration: prefersReducedMotion.current ? 0 : 200 }}
+			>
+				{extreme === "lowest" ? "Low" : "High"}
+			</span>
+		{/if}
 	</div>
 	<span
 		aria-hidden="true"
