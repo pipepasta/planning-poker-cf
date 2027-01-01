@@ -304,13 +304,12 @@ connecting → open → waiting → connecting …
 
 ## CSP
 
-```text
-default-src 'self'; script-src 'self'; connect-src 'self';
-style-src 'self' 'unsafe-inline'; img-src 'self' data:;
-base-uri 'none'; frame-ancestors 'none'; form-action 'self'
-```
+設定は`public/_headers`にあります。許可するのは自分のサイトだけです。例外は次の2つです。
 
-`style-src`の`'unsafe-inline'`は、`emoji-picker-element`が内部で`<style>`を作るために必要です。スクリプトには許可しません。
+- `style-src 'unsafe-inline'`: `emoji-picker-element`が内部で`<style>`を作るため。スクリプトには許可しない。
+- `img-src data:`: CSSに埋め込んだ小さな画像のため。
+
+部屋のページは検索エンジンに載せません。部屋のURLを外部のサイトに送らないよう、リファラーも制限します。
 
 絵文字の一覧は`emoji-picker-element-data`の英語版のファイルだけを、静的アセットに含めます。絵文字の選択画面は、開いた時に読み込みます。
 

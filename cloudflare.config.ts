@@ -1,7 +1,7 @@
 import { bindings, defineConfig, exports } from "cf/config";
 import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	worker: {
 		name: "planning-poker-cf",
 		compatibilityDate: "2026-12-17",
@@ -15,7 +15,8 @@ export default defineConfig({
 		env: {
 			CREATE_LIMIT: bindings.rateLimit({
 				namespace: "1002",
-				simple: { limit: 30, period: 60 },
+				// Repeated browser test runs would use up the real limit.
+				simple: { limit: mode === "e2e" ? 1000 : 30, period: 60 },
 			}),
 			JOIN_LIMIT: bindings.rateLimit({
 				namespace: "1001",
@@ -26,4 +27,4 @@ export default defineConfig({
 		previewUrls: true,
 		observability: { enabled: true },
 	},
-});
+}));
