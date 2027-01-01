@@ -6,7 +6,12 @@ export type Theme = (typeof THEMES)[number];
 
 type KeyValue = Pick<Storage, "getItem" | "setItem">;
 
-const KEYS = { secret: "poker.secret", name: "poker.name", theme: "poker.theme" } as const;
+const KEYS = {
+	secret: "poker.secret",
+	name: "poker.name",
+	theme: "poker.theme",
+	spectating: "poker.spectating",
+} as const;
 
 const createSecret = (): string =>
 	btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
@@ -18,6 +23,7 @@ export class Identity {
 	readonly secret: string;
 	#name: string | null = $state(null);
 	#theme: Theme = $state("pink");
+	#spectating = $state(false);
 	readonly #storage: () => KeyValue | null;
 
 	/** Takes a function because browsers that block storage throw when it is first touched. */
@@ -33,6 +39,7 @@ export class Identity {
 		this.#name = parseName(this.#read(KEYS.name) ?? "");
 		const theme = this.#read(KEYS.theme);
 		this.#theme = THEMES.find((id) => id === theme) ?? "pink";
+		this.#spectating = this.#read(KEYS.spectating) === "yes";
 	}
 
 	get name(): string | null {
@@ -56,6 +63,16 @@ export class Identity {
 	set theme(theme: Theme) {
 		this.#theme = theme;
 		this.#write(KEYS.theme, theme);
+	}
+
+	/** The role for the next seat. A seat already taken keeps its own. */
+	get spectating(): boolean {
+		return this.#spectating;
+	}
+
+	set spectating(spectating: boolean) {
+		this.#spectating = spectating;
+		this.#write(KEYS.spectating, spectating ? "yes" : "no");
 	}
 
 	#read(key: string): string | null {

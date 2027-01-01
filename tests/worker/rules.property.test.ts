@@ -70,6 +70,13 @@ const command: Arbitrary<Build> = oneof(
 		),
 	},
 	{ weight: 1, arbitrary: fixed({ t: "rename", name: "x" }) },
+	{
+		weight: 1,
+		arbitrary: constantFrom(true, false).map((spectating): Build => () => ({
+			t: "setSpectating",
+			spectating,
+		})),
+	},
 	{ weight: 1, arbitrary: fixed({ t: "leave" }) },
 );
 
@@ -154,6 +161,7 @@ const expectRulesToHold = ({ room, online, now }: TestRoom) => {
 	}
 	for (const voter of room.round.votes.keys()) {
 		expect(room.seats.has(voter), "every vote has a seat").toBe(true);
+		expect(room.seats.get(voter)?.spectating ?? false, "spectators have no vote").toBe(false);
 	}
 	expect(metricsFor(room.deck), "the deck can show the result").toContain(room.metric);
 	for (const me of room.seats.keys()) {
@@ -183,10 +191,10 @@ it("keeps the rules through any sequence of events", async () => {
 				if (room.revealed && !wasRevealed && !isByHand) {
 					expect(room.room.round.votes.size, "one vote reveals nothing").toBeGreaterThan(1);
 					expect(room.online.size, "nothing is revealed to an empty room").toBeGreaterThan(0);
-					for (const [member, { awaySince }] of room.room.seats) {
+					for (const [member, { awaySince, spectating }] of room.room.seats) {
 						const awayMs = awaySince === null ? 0 : room.now - awaySince;
 						expect(
-							room.room.round.votes.has(member) || awayMs >= LIMITS.graceMs,
+							spectating || room.room.round.votes.has(member) || awayMs >= LIMITS.graceMs,
 							"the reveal waits for everyone who may come back",
 						).toBe(true);
 					}

@@ -122,7 +122,11 @@ export class Room extends DurableObject<Cloudflare.Env> {
 		const outcome = join(
 			this.state ?? createRoom(now),
 			key,
-			{ id: parse(SeatId, crypto.randomUUID()), name: command.name },
+			{
+				id: parse(SeatId, crypto.randomUUID()),
+				name: command.name,
+				spectating: command.spectating,
+			},
 			now,
 		);
 		if (outcome.ok) {

@@ -32,6 +32,12 @@ test("no page scrolls sideways, even with the longest names", async ({ page }) =
 	await page.getByRole("button", { name: "Join", exact: true }).click();
 	await expect(page.getByRole("listitem")).toHaveCount(1);
 	await expectNoSidewaysScroll(page);
+
+	await page.getByRole("button", { name: "Settings" }).click();
+	await page.getByText("Spectator", { exact: true }).click();
+	await page.getByRole("button", { name: "Close" }).click();
+	await expect(page.getByRole("list", { name: "Spectators" })).toBeVisible();
+	await expectNoSidewaysScroll(page);
 });
 
 test("revealing the result does not move the page", async ({ page }) => {
