@@ -12,6 +12,7 @@ describe("parseCommand", () => {
 		{ t: "sync" },
 		{ t: "vote", round: 1, card: "0.5" },
 		{ t: "vote", round: 1, card: "skip" },
+		{ t: "vote", round: 1, card: null },
 		{ t: "reveal", round: 1 },
 		{ t: "nextRound", round: 1 },
 		{ t: "setDeck", round: 1, deck: "tshirt" },

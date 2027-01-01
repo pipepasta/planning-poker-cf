@@ -192,6 +192,8 @@
 						deck={room.deck}
 						selected={store.myCard}
 						{disabled}
+						{revealed}
+						onclear={() => store.vote(null)}
 						onselect={(card, element) => {
 							flyToSeat(element);
 							store.vote(card);

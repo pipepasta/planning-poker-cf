@@ -155,6 +155,14 @@ export const apply = (
 			if (seat.spectating) {
 				return ok(state);
 			}
+			if (command.card === null) {
+				// Taking back a vote would change a revealed result.
+				return ok(
+					round.revealedAt === null && round.votes.has(key)
+						? { ...state, round: { ...round, votes: withoutEntry(round.votes, key) } }
+						: state,
+				);
+			}
 			if (!canPlay(state.deck, command.card)) {
 				return { ok: false, reason: "invalid_card" };
 			}

@@ -16,7 +16,7 @@ export interface Reaction {
 
 interface PendingVote {
 	readonly round: number;
-	readonly card: Card;
+	readonly card: Card | null;
 }
 
 export const roomSocket =
@@ -60,7 +60,7 @@ export class RoomStore {
 	}
 
 	get myCard(): Card | undefined {
-		return this.#pending?.card ?? this.#confirmedCard;
+		return this.#pending ? (this.#pending.card ?? undefined) : this.#confirmedCard;
 	}
 
 	get #confirmedCard(): Card | undefined {
@@ -96,7 +96,8 @@ export class RoomStore {
 		this.#connection.stop();
 	}
 
-	vote(card: Card): void {
+	/** Null takes the vote back. */
+	vote(card: Card | null): void {
 		const round = this.#round;
 		if (this.#connection.send({ t: "vote", round, card })) {
 			this.#pending = { round, card };
@@ -147,12 +148,21 @@ export class RoomStore {
 		return this.room?.round.number ?? 1;
 	}
 
+	#isSettled({ round, card }: PendingVote, { number, revealed }: Snapshot["round"]): boolean {
+		return (
+			round !== number ||
+			card === (this.#confirmedCard ?? null) ||
+			// The reveal came first, so the vote stays.
+			(card === null && revealed)
+		);
+	}
+
 	#receive(message: ServerMessage): void {
 		switch (message.t) {
 			case "state":
 				this.#clockOffset = message.now - Date.now();
 				this.room = message.room;
-				if (this.#pending?.round !== this.#round || this.#pending.card === this.#confirmedCard) {
+				if (this.#pending && this.#isSettled(this.#pending, message.room.round)) {
 					this.#pending = null;
 				}
 				break;

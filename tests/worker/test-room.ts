@@ -47,7 +47,7 @@ export class TestRoom {
 		this.state = accepted(apply(this.room, who, command, this.now));
 		this.settle();
 	}
-	vote(who: SeatKey, card: Card) {
+	vote(who: SeatKey, card: Card | null) {
 		this.send(who, { t: "vote", round: this.room.round.number, card });
 	}
 	wait(ms: number) {

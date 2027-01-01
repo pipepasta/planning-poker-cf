@@ -7,13 +7,27 @@
 		deck: DeckId;
 		selected: Card | undefined;
 		disabled: boolean;
+		revealed: boolean;
+		onclear: () => void;
 		onselect: (card: Card, element: HTMLElement) => void;
 	}
-	let { deck, selected, disabled, onselect }: Props = $props();
+	let { deck, selected, disabled, revealed, onclear, onselect }: Props = $props();
 
 	const cards: ReadonlyArray<Card> = $derived([...cardsOf(deck), SKIP]);
 	const buttons: Array<HTMLButtonElement> = $state([]);
 	const tabStop = $derived(Math.max(0, selected ? cards.indexOf(selected) : 0));
+
+	const choose = (
+		card: Card,
+		{ currentTarget, detail }: MouseEvent & { currentTarget: HTMLElement },
+	) => {
+		if (card !== selected) {
+			onselect(card, currentTarget);
+		} else if (!revealed && detail < 2) {
+			// The second click of a double click must not undo the first.
+			onclear();
+		}
+	};
 
 	const STEPS: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
 	const moveFocus = (event: KeyboardEvent, from: number) => {
@@ -41,7 +55,8 @@
 				aria-pressed={card === selected}
 				tabindex={i === tabStop ? 0 : -1}
 				{disabled}
-				onclick={({ currentTarget }) => onselect(card, currentTarget)}
+				title={card === selected && !revealed ? "Press again to take back your vote" : undefined}
+				onclick={(event) => choose(card, event)}
 				data-label={cardLabel(card)}
 				onkeydown={(event) => moveFocus(event, i)}
 			>

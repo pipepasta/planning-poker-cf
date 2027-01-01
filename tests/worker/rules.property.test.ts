@@ -39,7 +39,7 @@ const forRound = (t: "reveal" | "nextRound") => constant<Build>((round) => ({ t,
 const command: Arbitrary<Build> = oneof(
 	{
 		weight: 6,
-		arbitrary: constantFrom(...ALL_CARDS).map((card): Build => (round) => ({
+		arbitrary: constantFrom(...ALL_CARDS, null).map((card): Build => (round) => ({
 			t: "vote",
 			round,
 			card,
@@ -122,7 +122,7 @@ const play = (room: TestRoom, next: Event): boolean => {
 			const sent = next.command(next.isLate ? Math.max(1, number - 1) : number);
 			if (
 				!room.online.has(next.who) ||
-				(sent.t === "vote" && !canPlay(room.room.deck, sent.card))
+				(sent.t === "vote" && sent.card !== null && !canPlay(room.room.deck, sent.card))
 			) {
 				return false;
 			}

@@ -7,6 +7,7 @@ import {
 	maxGraphemes,
 	minValue,
 	normalize,
+	nullable,
 	number,
 	object,
 	parseJson,
@@ -55,7 +56,7 @@ const Command = variant("t", [
 	object({ t: literal("rename"), name: Name }),
 	object({ t: literal("setSpectating"), spectating: boolean() }),
 	object({ t: literal("leave") }),
-	object({ t: literal("vote"), round: Round, card: picklist(ALL_CARDS) }),
+	object({ t: literal("vote"), round: Round, card: nullable(picklist(ALL_CARDS)) }),
 	object({ t: literal("reveal"), round: Round }),
 	object({ t: literal("nextRound"), round: Round }),
 	object({ t: literal("setDeck"), round: Round, deck: picklist(DECK_IDS) }),
@@ -104,7 +105,7 @@ export type ServerMessage =
 	| { readonly t: "reaction"; readonly id: string; readonly from: SeatId; readonly emoji: string }
 	| { readonly t: "rejected"; readonly reason: "invalid_card" };
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export const CLOSE = {
 	pageOutdated: 4000,

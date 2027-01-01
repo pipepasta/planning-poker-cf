@@ -40,6 +40,27 @@ it("keeps showing the latest choice while an older one is confirmed", () => {
 	expect(store.myCard).toBe("3");
 });
 
+it("takes back a vote at once, even while an older choice is confirmed", () => {
+	socket.join();
+	store.vote("5");
+	store.vote(null);
+	expect(store.myCard).toBeUndefined();
+	expect(socket.commands.at(-1)).toEqual({ t: "vote", round: 1, card: null });
+	state({}, { voted: true, card: "5" });
+	expect(store.myCard).toBeUndefined();
+	state();
+	state({}, { voted: true, card: "8" });
+	expect(store.myCard).toBe("8");
+});
+
+it("shows the vote again when the reveal comes before it is taken back", () => {
+	socket.join();
+	state({}, { voted: true, card: "5" });
+	store.vote(null);
+	state({ round: { number: 1, revealed: true } }, { voted: true, card: "5" });
+	expect(store.myCard).toBe("5");
+});
+
 it("forgets an unconfirmed vote when the round changes", () => {
 	socket.join();
 	store.vote("5");
