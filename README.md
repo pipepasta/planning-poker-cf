@@ -30,3 +30,7 @@ A merge to `main` deploys to production. A push to a pull request creates a prev
 |---|---|
 | `pnpm run deploy` | Deploys to production by hand |
 | `pnpm cf previews deploy` | Creates a preview of the current branch. Its rooms are separate from production |
+
+## License
+
+[MIT](LICENSE)
