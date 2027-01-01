@@ -249,7 +249,7 @@ Each `state` message gives the difference between the server's clock and the loc
 | Screen | Content |
 |---|---|
 | Home | A field for a room ID, **Deal a new table**, and settings |
-| Welcome | The room ID, a choice of role, and a field for a name. Entering a name joins the room |
+| Welcome | The room ID and a field for a name. Entering a name joins the room |
 | Room | Header, result, participants, buttons, hand, and reactions |
 | Notice | Why the room cannot be shown, with a link to the home page |
 
@@ -298,7 +298,7 @@ With `prefers-reduced-motion`, nothing flies, turns, or falls. The content only 
 | `poker.secret` | 128 random bits |
 | `poker.name` | The name |
 | `poker.theme` | The theme |
-| `poker.spectating` | The role for a new seat, `yes` for a spectator |
+| `poker.spectating` | The role for a new seat, `yes` for a spectator. Without it, a voter |
 
 If the browser blocks storage, these live in memory until the tab is closed.
 

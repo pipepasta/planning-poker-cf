@@ -3,7 +3,6 @@
 	import type { Identity } from "../identity.svelte.ts";
 	import Header from "../parts/Header.svelte";
 	import NameForm from "../parts/NameForm.svelte";
-	import RolePicker from "../parts/RolePicker.svelte";
 
 	let { identity, roomId }: { identity: Identity; roomId: RoomId } = $props();
 </script>
@@ -15,12 +14,6 @@
 		<p class="mt-1 mb-5 text-center text-sm break-all text-muted-foreground">
 			Joining table <strong class="text-foreground">{roomId}</strong>
 		</p>
-		<div class="mb-4">
-			<RolePicker
-				spectating={identity.spectating}
-				onchange={(spectating) => (identity.spectating = spectating)}
-			/>
-		</div>
 		<NameForm name={null} action="Join" onsave={(name) => identity.rename(name)} />
 	</div>
 </main>

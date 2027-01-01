@@ -46,16 +46,16 @@ test("two people vote, see the result and start the next round", async ({ browse
 	await expect(card(ann, "5")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("a spectator watches the vote, then starts voting", async ({ browser }) => {
+test("people join as voters, and can switch to spectating and back", async ({ browser }) => {
 	const room = newRoom();
 	const ann = await join(browser, room, "Ann");
 	const bob = await join(browser, room, "Bob");
-	const cat = await (await browser.newContext()).newPage();
-	await cat.goto(room);
-	await cat.getByText("Spectator", { exact: true }).click();
-	await cat.getByLabel("Your name").fill("Cat");
-	await button(cat, "Join").click();
+	const cat = await join(browser, room, "Cat");
+	await expect(people(ann)).toHaveCount(3);
 	const spectators = ann.getByRole("list", { name: "Spectators" });
+	await button(cat, "Settings").click();
+	await cat.getByRole("dialog").getByText("Spectator", { exact: true }).click();
+	await button(cat, "Close").click();
 	await expect(spectators).toContainText("Cat");
 	await expect(people(ann)).toHaveCount(2);
 	await expect(card(cat, "5")).toHaveCount(0);
@@ -72,11 +72,6 @@ test("a spectator watches the vote, then starts voting", async ({ browser }) => 
 	await expect(spectators).toBeHidden();
 	await card(cat, "5").click();
 	await expect(person(ann, "Cat")).toContainText("Cat, 5");
-
-	await button(cat, "Settings").click();
-	await cat.getByRole("dialog").getByText("Spectator", { exact: true }).click();
-	await expect(spectators).toContainText("Cat");
-	await expect(person(ann, "Cat")).toHaveCount(0);
 });
 
 const flipDelays = (page: Page) =>

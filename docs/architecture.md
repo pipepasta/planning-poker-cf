@@ -114,7 +114,7 @@ Votes, reveals, and **Next round** include the round the person was looking at. 
 
 Voters and spectators both have a seat, which records the role. Names, presence, reactions, and the limit on people therefore work the same for both. Apart from voting, a spectator can do everything a voter can, so a facilitator can run the room without a vote.
 
-The browser remembers the last role chosen and sends it in `hello`. It applies only to a new seat. Someone who returns to their seat keeps its role, so an old tab that reconnects cannot take back a vote.
+Everyone starts as a voter and can become a spectator in the settings. The browser remembers the last role chosen and sends it in `hello`. It applies only to a new seat. Someone who returns to their seat keeps its role, so an old tab that reconnects cannot take back a vote.
 
 ### Presence comes from connections
 
