@@ -8,6 +8,7 @@ export const LIMITS = {
 	messageLength: 1024,
 	messageBurst: 20,
 	messagesPerSecond: 5,
+	helloMs: 10 * SECOND,
 	silentMs: 150 * SECOND,
 	graceMs: 15 * SECOND,
 	seatMs: 10 * MINUTE,

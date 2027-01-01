@@ -382,4 +382,37 @@ describe("refusing", () => {
 		await extra.untilClosed(CLOSE.roomFull);
 		expect(clients.every(({ closed }) => closed === undefined)).toBe(true);
 	});
+
+	it("does not let one connection take a second seat", async () => {
+		const a = await Client.join("greedy", "ann");
+		const b = await Client.join("greedy", "bob");
+		b.hello("bob");
+		await b.settled();
+		b.hello("eve");
+		await b.untilClosed(CLOSE.badMessage);
+		await a.settled();
+		expect(a.room.seats.map(({ name }) => name)).toEqual(["ann", "bob"]);
+	});
+
+	it("takes two different hellos sent at once as one person", async () => {
+		const a = await Client.join("twice", "ann");
+		const b = await Client.open(roomPath("twice"));
+		b.hello("bob");
+		b.hello("eve");
+		await b.untilClosed(CLOSE.badMessage);
+		await a.settled();
+		expect(a.room.seats).toHaveLength(2);
+	});
+
+	it("makes space in a crowded room by closing connections that never said hello", async () => {
+		const a = await Client.join("crowd", "ann");
+		const idle = await Promise.all(
+			Array.from({ length: 99 }, () => Client.open(roomPath("crowd"))),
+		);
+		passTime(10_000);
+		await a.settled();
+		await Client.join("crowd", "bob");
+		await idle[0]?.untilClosed(CLOSE.roomFull);
+		expect(a.closed).toBeUndefined();
+	});
 });

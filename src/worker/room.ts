@@ -49,7 +49,7 @@ export class Room extends DurableObject<Cloudflare.Env> {
 		const { 0: client, 1: server } = new WebSocketPair();
 		const refusal =
 			refuseVersion(new URL(request.url).searchParams.get("v")) ??
-			(this.ctx.getWebSockets().length >= LIMITS.sockets ? CLOSE.roomFull : null);
+			(this.hasSpace() ? null : CLOSE.roomFull);
 		if (refusal === null) {
 			this.ctx.acceptWebSocket(server);
 			const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
@@ -104,7 +104,12 @@ export class Room extends DurableObject<Cloudflare.Env> {
 			ws.close(CLOSE.tooMany);
 			return;
 		}
-		// Read the state only after the awaits above, since other messages may have changed it.
+		// Other messages may have arrived during the awaits above, so read everything again.
+		const current = attachmentOf(ws).key;
+		if (current !== null && current !== key) {
+			ws.close(CLOSE.badMessage);
+			return;
+		}
 		const now = Date.now();
 		const isNew = !this.state;
 		const outcome = join(
@@ -215,11 +220,30 @@ export class Room extends DurableObject<Cloudflare.Env> {
 	}
 
 	private online(now: number): Set<SeatKey> {
-		const answering = this.members().filter(({ ws }) => {
-			const pingedAt = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
-			return now - Math.max(pingedAt, attachmentOf(ws).seenAt) < LIMITS.silentMs;
-		});
+		const answering = this.members().filter(({ ws }) => this.isAnswering(ws, now));
 		return new Set(answering.map(({ key }) => key));
+	}
+
+	private isAnswering(ws: WebSocket, now: number): boolean {
+		const { key, seenAt } = attachmentOf(ws);
+		if (key === null) {
+			return now - seenAt < LIMITS.helloMs;
+		}
+		const pingedAt = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+		return now - Math.max(pingedAt, seenAt) < LIMITS.silentMs;
+	}
+
+	private hasSpace(): boolean {
+		const open = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+		if (open.length < LIMITS.sockets) {
+			return true;
+		}
+		const now = Date.now();
+		const unused = open.filter((ws) => !this.isAnswering(ws, now));
+		for (const ws of unused) {
+			ws.close(CLOSE.roomFull);
+		}
+		return unused.length > 0;
 	}
 
 	private takeAllowance(ws: WebSocket): boolean {
