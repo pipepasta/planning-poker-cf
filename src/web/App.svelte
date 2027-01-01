@@ -1,81 +1,116 @@
 <script lang="ts">
-	import type { ServerMessage } from "../shared/protocol.ts";
-	import { PING, PONG, PROTOCOL_VERSION } from "../shared/protocol.ts";
+	import { onMount } from "svelte";
+	import type { Card } from "../shared/deck.ts";
+	import { cardsOf, SKIP } from "../shared/deck.ts";
+	import { parseRoomId } from "../shared/protocol.ts";
+	import { resultOf } from "../shared/results.ts";
+	import { Identity } from "./identity.ts";
+	import { RoomStore, roomSocket } from "./room.svelte.ts";
 
-	const PING_COUNT = 20;
-	const HEARTBEAT_MS = 30_000;
-	const roomPath = /^\/rooms\/([^/]+)$/.exec(location.pathname)?.[1];
+	const RELOADED = "poker.reloaded";
 
-	let online = $state<number>();
-	let roundTripMs = $state<number>();
-	let failed = $state(false);
+	const roomIdFromPath = () => {
+		const segment = /^\/rooms\/([^/]+)\/?$/.exec(location.pathname)?.[1];
+		try {
+			return segment === undefined ? null : parseRoomId(decodeURIComponent(segment));
+		} catch {
+			return null;
+		}
+	};
 
-	const median = (values: Array<number>) =>
-		values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+	const roomId = roomIdFromPath();
+	const identity = new Identity(() => localStorage);
+	const store = roomId === null ? null : new RoomStore(identity, roomSocket(roomId));
+
+	const room = $derived(store?.room);
+	const cards: ReadonlyArray<Card> = $derived(room ? [...cardsOf(room.deck), SKIP] : []);
+	const votes = $derived(room?.seats.flatMap(({ card }) => card ?? []) ?? []);
+	const offline = $derived(store?.status.state !== "open");
+
+	const wakeWhenVisible = () => {
+		if (document.visibilityState === "visible") {
+			store?.wake();
+		}
+	};
+
+	onMount(() => {
+		store?.start();
+		return () => store?.stop();
+	});
 
 	$effect(() => {
-		if (roomPath === undefined) {
-			return;
+		const status = store?.status;
+		if (status?.state === "open") {
+			sessionStorage.removeItem(RELOADED);
+		} else if (
+			status?.state === "stopped" &&
+			status.reason === "outdated" &&
+			sessionStorage.getItem(RELOADED) === null
+		) {
+			sessionStorage.setItem(RELOADED, "yes");
+			location.reload();
 		}
-		const socket = new WebSocket(`/api/rooms/${roomPath}/ws?v=${PROTOCOL_VERSION}`);
-		const samples: Array<number> = [];
-		let sentAt = 0;
-		let heartbeat: ReturnType<typeof setInterval> | undefined;
-		const ping = () => {
-			sentAt = performance.now();
-			socket.send(PING);
-		};
-		socket.addEventListener("open", () => {
-			const secret = crypto.randomUUID().replaceAll("-", "").slice(0, 22);
-			socket.send(JSON.stringify({ t: "hello", secret, name: "Guest" }));
-			ping();
-		});
-		socket.addEventListener("close", () => {
-			clearInterval(heartbeat);
-			failed = true;
-		});
-		socket.addEventListener("message", ({ data }: MessageEvent<string>) => {
-			if (data !== PONG) {
-				const message: ServerMessage = JSON.parse(data);
-				if (message.t === "state") {
-					online = message.room.seats.filter(({ away }) => !away).length;
-				}
-				return;
-			}
-			if (heartbeat !== undefined) {
-				return;
-			}
-			samples.push(performance.now() - sentAt);
-			if (samples.length < PING_COUNT) {
-				ping();
-			} else {
-				roundTripMs = median(samples);
-				// Cloudflare may close idle WebSockets.
-				heartbeat = setInterval(() => socket.send(PING), HEARTBEAT_MS);
-			}
-		});
-		return () => {
-			clearInterval(heartbeat);
-			socket.close();
-		};
 	});
 </script>
 
-<main class="mx-auto flex max-w-sm flex-col gap-2 p-6">
+<svelte:window ononline={() => store?.wake()} />
+<svelte:document onvisibilitychange={wakeWhenVisible} />
+
+<main class="mx-auto flex max-w-xl flex-col gap-4 p-6">
 	<h1 class="text-xl font-semibold">macaroni poker</h1>
-	{#if roomPath === undefined}
-		<p>Open a room URL to connect.</p>
-	{:else if failed}
-		<p role="alert">Disconnected. Reload to try again.</p>
-	{:else if online === undefined}
-		<p>Connecting…</p>
-	{:else}
-		<p>{online} connected</p>
-		<p>
-			Round trip:
-			<span data-testid="rtt"
-				>{roundTripMs === undefined ? "…" : `${Math.round(roundTripMs)} ms`}</span
-			>
+	{#if !store}
+		<p>Open a room URL, such as /rooms/test.</p>
+	{:else if store.status.state === "stopped"}
+		<p role="alert">
+			{#if store.status.reason === "full"}
+				This room is full.
+			{:else}
+				Something went wrong. Reload the page.
+			{/if}
 		</p>
+	{:else}
+		<p role="status">
+			{#if store.status.state === "open"}
+				Connected
+			{:else if room}
+				Reconnecting…
+			{:else}
+				Connecting…
+			{/if}
+		</p>
+		{#if room}
+			<p>
+				Round {room.round.number}:
+				<strong data-testid="result">
+					{room.round.revealed ? resultOf(room.metric, room.deck, votes) : "voting"}
+				</strong>
+			</p>
+			<ul aria-label="Participants">
+				{#each room.seats as seat (seat.id)}
+					<li class:opacity-50={seat.away}>
+						{seat.name}{seat.id === room.me ? " (you)" : ""}:
+						{seat.card ?? (seat.voted ? "voted" : "thinking")}{seat.away ? ", away" : ""}
+					</li>
+				{/each}
+			</ul>
+			<div role="group" aria-label="Your hand" class="flex flex-wrap gap-2">
+				{#each cards as card (card)}
+					<button
+						class="rounded border px-3 py-2 disabled:opacity-50 aria-pressed:bg-pink-200"
+						aria-pressed={store.myCard === card}
+						disabled={offline}
+						onclick={() => store.vote(card)}>{card}</button
+					>
+				{/each}
+			</div>
+			<div class="flex gap-4">
+				<button class="underline" disabled={offline} onclick={() => store.reveal()}>
+					Reveal cards
+				</button>
+				<button class="underline" disabled={offline} onclick={() => store.nextRound()}>
+					Next round
+				</button>
+			</div>
+		{/if}
 	{/if}
 </main>

@@ -412,7 +412,7 @@ describe("refusing", () => {
 		passTime(10_000);
 		await a.settled();
 		await Client.join("crowd", "bob");
-		await idle[0]?.untilClosed(CLOSE.roomFull);
+		await idle[0]?.untilClosed(CLOSE.idle);
 		expect(a.closed).toBeUndefined();
 	});
 

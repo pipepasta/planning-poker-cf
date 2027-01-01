@@ -252,7 +252,7 @@ export class Room extends DurableObject<Cloudflare.Env> {
 			held.filter((ws) => ws.readyState === WebSocket.OPEN && !this.isAnswering(ws, now)),
 		);
 		for (const ws of unused) {
-			ws.close(CLOSE.roomFull);
+			ws.close(CLOSE.idle);
 		}
 		return !isCrowded(held.filter((ws) => !unused.has(ws)));
 	}
