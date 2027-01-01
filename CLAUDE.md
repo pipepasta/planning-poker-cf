@@ -1,8 +1,9 @@
 # CLAUDE.md
 
-## Language
+## Documents
 
-Write the README, everything in `docs/`, and code comments in English.
+- Write the README, everything in `docs/`, and code comments in English.
+- Describe how things are now and why. Leave out history, plans, and progress, which belong in Git and pull requests.
 
 ## Comments
 

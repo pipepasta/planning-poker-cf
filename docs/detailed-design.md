@@ -1,6 +1,6 @@
 # Detailed design
 
-Status: implemented. This document builds on the [technology choices and architecture](architecture.md).
+This document builds on the [technology choices and architecture](architecture.md).
 
 ## Files
 
@@ -251,7 +251,7 @@ Each `state` message gives the difference between the server's clock and the loc
 | Room | Header, result, participants, buttons, hand, and reactions |
 | Notice | Why the room cannot be shown, with a link to the home page |
 
-These come from the old design: a pale background with white panels, five themes, a hand of cards in a fan, a result panel whose height never changes, and a header that wraps on narrow screens. No page scrolls sideways between 320 and 1440 pixels.
+The design has a pale background with white panels, five themes, and a hand of cards in a fan. The height of the result panel never changes, and the header wraps on narrow screens. No page scrolls sideways between 320 and 1440 pixels.
 
 The screen responds to the room's state:
 

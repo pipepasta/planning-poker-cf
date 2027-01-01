@@ -1,10 +1,6 @@
 # Technology choices and architecture
 
-Status: in production since 2027-01-01. For exact behavior, see the [detailed design](detailed-design.md).
-
-## Purpose
-
-This app replaces an older planning poker app that ran on Vercel, AWS, and Supabase. It does the same job on Cloudflare alone. It keeps the old app's features and visual design. It does not keep its technology or code.
+For exact behavior, see the [detailed design](detailed-design.md).
 
 ## Requirements
 
@@ -19,15 +15,12 @@ This app replaces an older planning poker app that ran on Vercel, AWS, and Supab
 | Personal settings | Change your name and one of five themes |
 | Connection | Reconnects by itself |
 
-The app also fixes these problems of the old one:
+These rules also hold:
 
 - A lost connection keeps the seat and the vote.
-- A missing vote is not turned into a Skip.
+- A missing vote is never turned into a Skip.
 - Two people who press **Next round** together advance one round, not two.
-- The name limit is defined once. The old page allowed 24 characters and the old server 15.
 - A person alone in a room gets no automatic reveal and no celebration.
-
-Topics, revotes, history, and observers are not part of the first version.
 
 ## Overview
 
@@ -57,7 +50,7 @@ There is no HTTP API. The page talks to the server over a single WebSocket.
 | UI | Svelte 5 | React with Motion is about 6.6 times larger for the same animation, as shown below |
 | Rendering | Single-page app | A room's content is only known after connecting, so server rendering gains nothing |
 | Routing | Written by hand for `/` and `/rooms/:id` | A router is too much for two routes |
-| CSS | Tailwind CSS 4 with CSS variables | It carries over the old color scheme easily |
+| CSS | Tailwind CSS 4 with CSS variables | A theme is two hue values, and every color is derived from them |
 | Dialogs | The native `<dialog>` element | It already handles focus and the Escape key |
 | Emoji | `emoji-picker-element` with self-hosted data | The app does not depend on an outside CDN |
 | Validation | Valibot | One definition gives both the type and the check, and only the functions in use are bundled |
@@ -69,7 +62,7 @@ There is no HTTP API. The page talks to the server over a single WebSocket.
 
 The app is at its best when cards move: played, turned over, and rearranged. Svelte has transitions and list animations built in.
 
-We built the smallest page that moves a card from the hand to a seat in both frameworks and compared the production JavaScript.
+This is the production JavaScript of the smallest page that moves a card from the hand to a seat:
 
 | | After gzip |
 |---|---|
@@ -222,18 +215,17 @@ There is no sign-in to limit, so the protection is in layers:
 - These measures do not fully stop a slow attack from many addresses. On the free plan, the app stops at the daily limit. On the paid plan, set a spending limit for Durable Objects.
 - If someone does abuse the app, require Turnstile for creating rooms.
 
-## What has been verified
+## Response time
 
-Measured on 2027-01-01 from Japan, against the `workers.dev` deployment:
+Measured from Japan on 2027-01-01, through the Kansai location (KIX):
 
 | Item | Result |
 |---|---|
 | `ping` round trip, 3 new rooms, 100 pings each | Median 16 to 23 ms, 95th percentile 38 to 55 ms |
 | Time until a new room sends its first state | 232 to 326 ms |
-| The same room ID opened in a preview and in production | Separate rooms |
-| Time from a push to a published preview | About 1 minute, including checks and tests |
-| A connection left idle for 7 minutes, with a `ping` every 30 seconds | Stays open |
 
-The runtime answers `ping` itself, so the round trip does not include the room's own work. All measurements came from one computer through the Kansai location (KIX).
+The runtime answers `ping` itself, so the round trip does not include the room's own work.
+
+## Known risk
 
 `cloudflare.config.ts` is in open beta. If its format changes, only that file should be affected.
