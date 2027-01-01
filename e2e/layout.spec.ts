@@ -35,6 +35,8 @@ test("no page scrolls sideways, even with the longest names", async ({ page }) =
 });
 
 test("revealing the result does not move the page", async ({ page }) => {
+	// Tall enough that clicking never scrolls, which would look like movement.
+	await page.setViewportSize({ width: 1280, height: 1000 });
 	await page.goto(`/rooms/e2e-${Math.random().toString(36).slice(2, 8)}`);
 	await page.getByLabel("Your name").fill("Ann");
 	await page.getByRole("button", { name: "Join", exact: true }).click();
