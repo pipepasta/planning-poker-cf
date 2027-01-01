@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ServerMessage } from "../shared/protocol.ts";
-	import { PING, PONG } from "../shared/protocol.ts";
+	import { PING, PONG, PROTOCOL_VERSION } from "../shared/protocol.ts";
 
 	const PING_COUNT = 20;
 	const HEARTBEAT_MS = 30_000;
@@ -17,7 +17,7 @@
 		if (roomPath === undefined) {
 			return;
 		}
-		const socket = new WebSocket(`/api/rooms/${roomPath}/ws`);
+		const socket = new WebSocket(`/api/rooms/${roomPath}/ws?v=${PROTOCOL_VERSION}`);
 		const samples: Array<number> = [];
 		let sentAt = 0;
 		let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -25,7 +25,11 @@
 			sentAt = performance.now();
 			socket.send(PING);
 		};
-		socket.addEventListener("open", ping);
+		socket.addEventListener("open", () => {
+			const secret = crypto.randomUUID().replaceAll("-", "").slice(0, 22);
+			socket.send(JSON.stringify({ t: "hello", secret, name: "Guest" }));
+			ping();
+		});
 		socket.addEventListener("close", () => {
 			clearInterval(heartbeat);
 			failed = true;
@@ -33,7 +37,9 @@
 		socket.addEventListener("message", ({ data }: MessageEvent<string>) => {
 			if (data !== PONG) {
 				const message: ServerMessage = JSON.parse(data);
-				online = message.count;
+				if (message.t === "state") {
+					online = message.room.seats.filter(({ away }) => !away).length;
+				}
 				return;
 			}
 			if (heartbeat !== undefined) {

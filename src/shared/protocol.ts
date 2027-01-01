@@ -90,10 +90,20 @@ export interface Snapshot {
 	readonly seats: ReadonlyArray<SeatView>;
 }
 
-export interface ServerMessage {
-	t: "online";
-	count: number;
-}
+export type ServerMessage =
+	| { readonly t: "state"; readonly now: number; readonly room: Snapshot }
+	| { readonly t: "reaction"; readonly id: string; readonly from: SeatId; readonly emoji: string }
+	| { readonly t: "rejected"; readonly reason: "invalid_card" };
+
+export const PROTOCOL_VERSION = 1;
+
+export const CLOSE = {
+	pageOutdated: 4000,
+	serverOutdated: 4001,
+	badMessage: 4002,
+	roomFull: 4003,
+	tooMany: 4029,
+} as const;
 
 export const PING = "ping";
 export const PONG = "pong";

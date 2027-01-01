@@ -13,6 +13,10 @@ export default defineConfig({
 		},
 		exports: { Room: exports.durableObject({ storage: "sqlite" }) },
 		env: {
+			CREATE_LIMIT: bindings.rateLimit({
+				namespace: "1002",
+				simple: { limit: 10, period: 60 },
+			}),
 			JOIN_LIMIT: bindings.rateLimit({
 				namespace: "1001",
 				simple: { limit: 120, period: 60 },
