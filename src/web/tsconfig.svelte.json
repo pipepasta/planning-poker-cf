@@ -1,0 +1,6 @@
+{
+	// Only svelte-check reads this file. Oxlint rejects tsconfigs with content mappers.
+	"extends": "./tsconfig.json",
+	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
+	"include": ["."]
+}
