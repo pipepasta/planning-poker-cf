@@ -39,7 +39,10 @@
 	```
 
 6. 手順2のPRをマージする。
-7. 問題がなければ、`workersDev`と`previewUrls`の扱いを決める。WAFは`workers.dev`には効かないので、本番用の`workers.dev`は無効にする。
+7. `workersDev`を`false`にして、本番用の`workers.dev`を閉じる。WAFが効かない入口を残さないため。プレビューは`previewUrls`で残る。
+8. `http://`を`https://`に移す転送の規則を、`poker.pipepasta.com`だけに作る。
+
+2027-01-01に、手順1から8をすべて終えた。停止は9秒だった。
 
 ## 元に戻す
 

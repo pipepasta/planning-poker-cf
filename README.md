@@ -1,10 +1,9 @@
 # planning-poker-cf
 
-Cloudflareだけで動くプランニングポーカーです。現行アプリ（https://poker.pipepasta.com）を置き換えるために、一から作っています。
+Cloudflareだけで動くプランニングポーカーです。https://poker.pipepasta.com で公開しています。
 
-投票、公開、集計、タイマー、リアクションなど、現行アプリの機能を使えます。
+ログインは不要です。リンクを共有すれば、投票、公開、集計、タイマー、リアクションを全員で使えます。
 
-- 試用URL: https://planning-poker-cf.norte10y-github.workers.dev/rooms/test
 - [技術選定とアーキテクチャ](docs/architecture.md)
 - [詳細設計](docs/detailed-design.md)
 
